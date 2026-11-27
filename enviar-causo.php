@@ -1,14 +1,60 @@
 <?php
 session_start();
 require "conecta.php";
+require "config.php";
 
 if (!isset($_SESSION['usuario'])) {
     header("Location:login.php");
     exit;
 }
 
+$usuario_id = $_SESSION['id'];
+
+// usuário banido não pode enviar causos
+$res = mysqli_query($conexao, "SELECT banido FROM usuarios WHERE id = $usuario_id");
+$dados = mysqli_fetch_assoc($res);
+if ($dados['banido'] == 1) {
+    session_destroy();
+    header("Location:login.php?banido=1");
+    exit;
+}
+
 $mensagem = "";
-$enviado = isset($_GET['enviado']);
+
+// avisos que vêm pela URL depois de enviar
+$enviado = false;
+$reenvio = false;
+if (isset($_GET['enviado'])) {
+    $enviado = true;
+}
+if (isset($_GET['reenvio'])) {
+    $reenvio = true;
+}
+
+// ---------- Reenvio: o usuário está corrigindo um causo que foi rejeitado ----------
+$reenviarId = 0;
+if (isset($_GET['reenviar'])) {
+    $reenviarId = (int) $_GET['reenviar'];
+}
+if (isset($_POST['reenviar_id'])) {
+    $reenviarId = (int) $_POST['reenviar_id'];
+}
+
+$reenviando = false;
+if ($reenviarId > 0) {
+    // só deixa corrigir causo do próprio usuário, rejeitado e que ainda não chegou no limite
+    $sql = "SELECT * FROM causos
+            WHERE id = $reenviarId AND usuario_id = $usuario_id AND status = 'rejeitado' AND rejeicoes < $limiteRejeicoes";
+    $res = mysqli_query($conexao, $sql);
+
+    if (mysqli_num_rows($res) == 0) {
+        header("Location:meus-causos.php");
+        exit;
+    }
+
+    $causoReenvio = mysqli_fetch_assoc($res);
+    $reenviando = true;
+}
 
 // Carrega a lista de locais para o select
 $sqlLocais = "SELECT id, nome FROM locais ORDER BY nome ASC";
@@ -18,23 +64,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $local_id = (int) $_POST['local_id'];
     $titulo = mysqli_real_escape_string($conexao, $_POST['titulo']);
     $texto = mysqli_real_escape_string($conexao, $_POST['texto']);
-    $usuario_id = (int) $_SESSION['id'];
 
-    $sql = "INSERT INTO causos (local_id, usuario_id, titulo, texto, status)
-            VALUES ($local_id, $usuario_id, '$titulo', '$texto', 'pendente')";
+    if ($reenviando) {
+        // atualiza o causo e ele volta para a análise do moderador
+        $sql = "UPDATE causos SET
+                    local_id = $local_id,
+                    titulo = '$titulo',
+                    texto = '$texto',
+                    status = 'pendente'
+                WHERE id = $reenviarId AND usuario_id = $usuario_id";
+        $destino = "enviar-causo.php?enviado=1&reenvio=1";
+    } else {
+        $sql = "INSERT INTO causos (local_id, usuario_id, titulo, texto, status)
+                VALUES ($local_id, $usuario_id, '$titulo', '$texto', 'pendente')";
+        $destino = "enviar-causo.php?enviado=1";
+    }
+
     $resultado = mysqli_query($conexao, $sql);
 
     if ($resultado) {
         // redireciona para não reenviar o formulário ao atualizar a página
-        header("Location:enviar-causo.php?enviado=1");
+        header("Location:" . $destino);
         exit;
     } else {
         $mensagem = "Não foi possível enviar o causo: " . mysqli_error($conexao);
     }
 }
 
+// valores que aparecem no formulário (vazios no envio novo, preenchidos no reenvio)
+$valLocal = 0;
+$valTitulo = "";
+$valTexto = "";
+
 // local pré-selecionado, se vier da URL (ex: enviar-causo.php?local_id=3)
-$localPreSelecionado = isset($_GET['local_id']) ? (int) $_GET['local_id'] : null;
+if (isset($_GET['local_id'])) {
+    $valLocal = (int) $_GET['local_id'];
+}
+
+if ($reenviando) {
+    $valLocal = $causoReenvio['local_id'];
+    $valTitulo = $causoReenvio['titulo'];
+    $valTexto = $causoReenvio['texto'];
+}
 
 ?>
 
@@ -58,6 +129,17 @@ $localPreSelecionado = isset($_GET['local_id']) ? (int) $_GET['local_id'] : null
             font-size: 0.85rem;
             font-weight: 600;
             margin-bottom: -8px;
+        }
+
+        /* botão Redefinir ao lado do Enviar */
+        .auth-actions .btn-limpar {
+            background-color: transparent;
+            color: #fff;
+            border: 1px solid #fff;
+        }
+
+        .auth-actions .btn-limpar:hover {
+            background-color: rgba(255, 255, 255, 0.15);
         }
 
         /* modal de causo enviado (centralizado na tela) */
@@ -129,7 +211,11 @@ $localPreSelecionado = isset($_GET['local_id']) ? (int) $_GET['local_id'] : null
 <body class="auth-page" style="background-image: url('css/fundo.png');">
 
     <div class="auth-hero-text">
-        <h2>Conte o seu causo</h2>
+        <?php if ($reenviando): ?>
+            <h2>Corrija o seu causo</h2>
+        <?php else: ?>
+            <h2>Conte o seu causo</h2>
+        <?php endif; ?>
         <p class="subtitle">memórias da nossa gente</p>
         <p>Compartilhe uma história, lembrança ou memória ligada a um local histórico de Uruguaiana. Seu causo passa por aprovação de um moderador antes de aparecer no mapa.</p>
 
@@ -138,7 +224,26 @@ $localPreSelecionado = isset($_GET['local_id']) ? (int) $_GET['local_id'] : null
 
     <div class="auth-card">
         <form method="POST">
-            <h1>Enviar causo</h1>
+            <?php if ($reenviando): ?>
+                <h1>Corrigir causo</h1>
+            <?php else: ?>
+                <h1>Enviar causo</h1>
+            <?php endif; ?>
+
+            <?php if ($reenviando): ?>
+                <input type="hidden" name="reenviar_id" value="<?php echo $reenviarId; ?>">
+                <p class="admin-msg">
+                    <b>Motivo da rejeição:</b><br>
+                    <?php if ($causoReenvio['motivo_rejeicao'] == ""): ?>
+                        Não informado.
+                    <?php else: ?>
+                        <?php echo nl2br(htmlspecialchars($causoReenvio['motivo_rejeicao'])); ?>
+                    <?php endif; ?>
+                    <br><br>
+                    Rejeição <?php echo $causoReenvio['rejeicoes']; ?> de <?php echo $limiteRejeicoes; ?>.
+                    Se for rejeitado até a <?php echo $limiteRejeicoes; ?>ª vez, sua conta será banida.
+                </p>
+            <?php endif; ?>
 
             <?php if ($mensagem): ?>
                 <p class="admin-msg"><?php echo htmlspecialchars($mensagem); ?></p>
@@ -148,17 +253,22 @@ $localPreSelecionado = isset($_GET['local_id']) ? (int) $_GET['local_id'] : null
             <select name="local_id" id="local_id" required>
                 <option value="">Selecione o local...</option>
                 <?php while ($local = mysqli_fetch_assoc($resLocais)): ?>
-                    <option value="<?php echo $local['id']; ?>" <?php echo ($localPreSelecionado == $local['id']) ? 'selected' : ''; ?>>
+                    <option value="<?php echo $local['id']; ?>" <?php if ($valLocal == $local['id']) { echo 'selected'; } ?>>
                         <?php echo htmlspecialchars($local['nome']); ?>
                     </option>
                 <?php endwhile; ?>
             </select>
 
-            <input type="text" name="titulo" placeholder="Título do causo" required>
-            <textarea name="texto" placeholder="Conte a sua história..." rows="6" required></textarea>
+            <input type="text" name="titulo" placeholder="Título do causo" value="<?php echo htmlspecialchars($valTitulo); ?>" required>
+            <textarea name="texto" placeholder="Conte a sua história..." rows="6" required><?php echo htmlspecialchars($valTexto); ?></textarea>
 
             <div class="auth-actions">
-                <button type="submit">Enviar causo</button>
+                <button type="reset" class="btn-limpar">Redefinir</button>
+                <?php if ($reenviando): ?>
+                    <button type="submit">Reenviar causo</button>
+                <?php else: ?>
+                    <button type="submit">Enviar causo</button>
+                <?php endif; ?>
             </div>
         </form>
     </div>
@@ -167,8 +277,13 @@ $localPreSelecionado = isset($_GET['local_id']) ? (int) $_GET['local_id'] : null
     <div class="modal-causo-overlay" id="modalCauso">
         <div class="modal-causo-box">
             <div class="modal-causo-icone">&#10003;</div>
-            <h3>Causo enviado!</h3>
-            <p class="msg-sucesso">Seu causo foi cadastrado com sucesso! Ele ficará visível no mapa assim que um moderador aprovar.</p>
+            <?php if ($reenvio): ?>
+                <h3>Causo reenviado!</h3>
+                <p class="msg-sucesso">Seu causo corrigido foi reenviado e voltou para a análise do moderador.</p>
+            <?php else: ?>
+                <h3>Causo enviado!</h3>
+                <p class="msg-sucesso">Seu causo foi cadastrado com sucesso! Ele ficará visível no mapa assim que um moderador aprovar.</p>
+            <?php endif; ?>
             <button type="button" id="btnOkCauso">OK</button>
         </div>
     </div>

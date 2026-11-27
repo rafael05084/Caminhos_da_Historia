@@ -2,53 +2,53 @@
 session_start();
 require "conecta.php";
 
-if (!isset($_SESSION['usuario']) || !in_array($_SESSION['nivel'], ['administrador', 'moderador'])) {
+// só administrador e moderador entram aqui
+if (!isset($_SESSION['usuario']) || ($_SESSION['nivel'] !== 'administrador' && $_SESSION['nivel'] !== 'moderador')) {
     header("Location:login.php");
     exit;
 }
 
-$pastaFisica = "uploads/locais/";
-$pastaBanco = "uploads/locais/";
-if (!is_dir($pastaFisica)) {
-    mkdir($pastaFisica, 0755, true);
-}
-
-$extensoesPermitidas = ['jpg', 'jpeg', 'png', 'webp'];
-
-function salvarImagem($campo, $pastaFisica, $pastaBanco, $extensoesPermitidas) {
-    if (empty($_FILES[$campo]['name'])) return null;
-
-    $ext = strtolower(pathinfo($_FILES[$campo]['name'], PATHINFO_EXTENSION));
-    if (!in_array($ext, $extensoesPermitidas)) return null;
-
-    $nomeArquivo = uniqid('local_') . '.' . $ext;
-    $caminhoFisico = $pastaFisica . $nomeArquivo;
-
-    if (move_uploaded_file($_FILES[$campo]['tmp_name'], $caminhoFisico)) {
-        return $pastaBanco . $nomeArquivo;
-    }
-    return null;
+// pasta onde as imagens ficam guardadas
+$pastaUploads = "uploads/locais/";
+if (!is_dir($pastaUploads)) {
+    mkdir($pastaUploads, 0755, true);
 }
 
 // ---------- Cadastrar ou atualizar local ----------
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['acao'] === 'salvar_local') {
-    $nome = $_POST['nome'];
-    $descricao = $_POST['descricao'];
-    $historia = $_POST['historia'];
-    $categoria = $_POST['categoria'];
-    $latitude = $_POST['latitude'];
-    $longitude = $_POST['longitude'];
-    $periodo_historico = $_POST['periodo_historico'];
-    $curiosidades = $_POST['curiosidades'];
-    $importancia = $_POST['importancia'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['acao'] == 'salvar_local') {
+    $nome = mysqli_real_escape_string($conexao, $_POST['nome']);
+    $descricao = mysqli_real_escape_string($conexao, $_POST['descricao']);
+    $historia = mysqli_real_escape_string($conexao, $_POST['historia']);
+    $categoria = mysqli_real_escape_string($conexao, $_POST['categoria']);
+    $latitude = mysqli_real_escape_string($conexao, $_POST['latitude']);
+    $longitude = mysqli_real_escape_string($conexao, $_POST['longitude']);
+    $periodo_historico = mysqli_real_escape_string($conexao, $_POST['periodo_historico']);
+    $curiosidades = mysqli_real_escape_string($conexao, $_POST['curiosidades']);
+    $importancia = mysqli_real_escape_string($conexao, $_POST['importancia']);
 
-    $novaImagem = salvarImagem('imagem_upload', $pastaFisica, $pastaBanco, $extensoesPermitidas);
+    // imagem principal (só salva se o usuário escolheu um arquivo)
+    $novaImagem = "";
+    if ($_FILES['imagem_upload']['name'] != "") {
+        $extensao = strtolower(pathinfo($_FILES['imagem_upload']['name'], PATHINFO_EXTENSION));
 
-    if (!empty($_POST['id'])) {
+        if ($extensao == 'jpg' || $extensao == 'jpeg' || $extensao == 'png' || $extensao == 'webp') {
+            $nomeArquivo = uniqid('local_') . '.' . $extensao;
+
+            if (move_uploaded_file($_FILES['imagem_upload']['tmp_name'], $pastaUploads . $nomeArquivo)) {
+                $novaImagem = $pastaUploads . $nomeArquivo;
+            }
+        }
+    }
+
+    if (isset($_POST['id'])) {
         // edição
         $id = (int) $_POST['id'];
 
-        $sqlImagem = $novaImagem ? ", imagem = '$novaImagem'" : "";
+        // só troca a imagem se foi enviada uma nova
+        $sqlImagem = "";
+        if ($novaImagem != "") {
+            $sqlImagem = ", imagem = '$novaImagem'";
+        }
 
         $sql = "UPDATE locais SET
                     nome = '$nome',
@@ -68,11 +68,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['ac
         exit;
     } else {
         // cadastro novo
-        $imagemInsert = $novaImagem ?? '';
         $sql = "INSERT INTO locais
                     (nome, descricao, historia, categoria, latitude, longitude, periodo_historico, curiosidades, importancia, imagem)
                 VALUES
-                    ('$nome', '$descricao', '$historia', '$categoria', '$latitude', '$longitude', '$periodo_historico', '$curiosidades', '$importancia', '$imagemInsert')";
+                    ('$nome', '$descricao', '$historia', '$categoria', '$latitude', '$longitude', '$periodo_historico', '$curiosidades', '$importancia', '$novaImagem')";
         mysqli_query($conexao, $sql);
 
         header("Location:admin-locais.php");
@@ -81,14 +80,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['ac
 }
 
 // ---------- Adicionar imagem da linha do tempo ----------
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['acao'] === 'adicionar_timeline') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['acao'] == 'adicionar_timeline') {
     $local_id = (int) $_POST['local_id'];
-    $periodo = $_POST['periodo'];
-    $legenda = $_POST['legenda'];
+    $periodo = mysqli_real_escape_string($conexao, $_POST['periodo']);
+    $legenda = mysqli_real_escape_string($conexao, $_POST['legenda']);
 
-    $imagem = salvarImagem('imagem_timeline', $pastaFisica, $pastaBanco, $extensoesPermitidas);
+    // salva a imagem escolhida
+    $imagem = "";
+    if ($_FILES['imagem_timeline']['name'] != "") {
+        $extensao = strtolower(pathinfo($_FILES['imagem_timeline']['name'], PATHINFO_EXTENSION));
 
-    if ($imagem) {
+        if ($extensao == 'jpg' || $extensao == 'jpeg' || $extensao == 'png' || $extensao == 'webp') {
+            $nomeArquivo = uniqid('local_') . '.' . $extensao;
+
+            if (move_uploaded_file($_FILES['imagem_timeline']['tmp_name'], $pastaUploads . $nomeArquivo)) {
+                $imagem = $pastaUploads . $nomeArquivo;
+            }
+        }
+    }
+
+    if ($imagem != "") {
         $sql = "INSERT INTO locais_imagens (local_id, periodo, imagem, legenda)
                 VALUES ($local_id, '$periodo', '$imagem', '$legenda')";
         mysqli_query($conexao, $sql);
@@ -117,22 +128,42 @@ if (isset($_GET['excluir_timeline'])) {
 }
 
 // ---------- Carregar local para edição ----------
-$localEdicao = null;
-$timelineLocal = [];
+// valores que aparecem no formulário (vazios quando é um local novo)
+$editando = false;
+$valNome = "";
+$valDescricao = "";
+$valHistoria = "";
+$valCategoria = "";
+$valLatitude = "";
+$valLongitude = "";
+$valPeriodo = "";
+$valCuriosidades = "";
+$valImportancia = "";
+$valImagem = "";
+
 if (isset($_GET['editar'])) {
     $id = (int) $_GET['editar'];
     $res = mysqli_query($conexao, "SELECT * FROM locais WHERE id = $id");
-    $localEdicao = mysqli_fetch_assoc($res);
 
-    $resTimeline = mysqli_query($conexao, "SELECT * FROM locais_imagens WHERE local_id = $id ORDER BY ordem ASC, id ASC");
-    if ($resTimeline) {
-        while ($img = mysqli_fetch_assoc($resTimeline)) {
-            $timelineLocal[] = $img;
-        }
+    if (mysqli_num_rows($res) > 0) {
+        $localEdicao = mysqli_fetch_assoc($res);
+        $editando = true;
+
+        $valNome = $localEdicao['nome'];
+        $valDescricao = $localEdicao['descricao'];
+        $valHistoria = $localEdicao['historia'];
+        $valCategoria = $localEdicao['categoria'];
+        $valLatitude = $localEdicao['latitude'];
+        $valLongitude = $localEdicao['longitude'];
+        $valPeriodo = $localEdicao['periodo_historico'];
+        $valCuriosidades = $localEdicao['curiosidades'];
+        $valImportancia = $localEdicao['importancia'];
+        $valImagem = $localEdicao['imagem'];
+
+        // imagens da linha do tempo deste local
+        $resTimeline = mysqli_query($conexao, "SELECT * FROM locais_imagens WHERE local_id = $id ORDER BY ordem ASC, id ASC");
     }
 }
-
-$categorias = ['Patrimônio Histórico', 'Patrimônio Religioso', 'Patrimônios Imateriais', 'Cultura', 'Tradição Gaúcha', 'Turismo', 'Integração Regional'];
 
 $sqlLocais = "SELECT * FROM locais ORDER BY nome ASC";
 $resLocais = mysqli_query($conexao, $sqlLocais);
@@ -147,64 +178,91 @@ $resLocais = mysqli_query($conexao, $sqlLocais);
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/admin.css?v=<?php echo time(); ?>">
+    <style>
+        /* formulários centralizados dentro dos cards */
+        .card-form h2 { text-align: center; }
+        .card-form form { margin-left: auto; margin-right: auto; }
+        .card-form button[type="submit"] { align-self: center; }
+    </style>
 </head>
-<body class="admin-page">
+<body class="admin-page" style="background-image: linear-gradient(135deg, rgba(13,30,61,0.88) 0%, rgba(13,30,61,0.72) 50%, rgba(13,30,61,0.85) 100%), url('css/fundo.png'); background-size: cover; background-position: center; background-attachment: fixed;">
 
     <header class="admin-header">
         <div>
-            <h1>Área do Administrador</h1>
+            <?php if ($_SESSION['nivel'] == 'moderador'): ?>
+                <h1>Painel do Moderador</h1>
+            <?php else: ?>
+                <h1>Área do Administrador</h1>
+            <?php endif; ?>
             <span class="admin-sub">Caminhos da História — Uruguaiana</span>
         </div>
+        <?php if ($_SESSION['nivel'] == 'moderador'): ?>
+        <nav class="admin-nav">
+            <a href="admin-causos.php">Voltar ao painel</a>
+            <a href="logout.php" class="admin-nav-sair">Sair</a>
+        </nav>
+        <?php else: ?>
         <a href="logout.php" class="admin-nav-sair">Sair</a>
+        <?php endif; ?>
     </header>
 
     <main class="admin-main">
 
-        <section class="admin-card">
-            <h2><?php echo $localEdicao ? 'Editar local' : 'Cadastrar novo local'; ?></h2>
+        <section class="admin-card card-form">
+            <?php if ($editando): ?>
+                <h2>Editar local</h2>
+            <?php else: ?>
+                <h2>Cadastrar novo local</h2>
+            <?php endif; ?>
 
             <form method="POST" enctype="multipart/form-data">
                 <input type="hidden" name="acao" value="salvar_local">
-                <?php if ($localEdicao): ?>
+                <?php if ($editando): ?>
                     <input type="hidden" name="id" value="<?php echo $localEdicao['id']; ?>">
                 <?php endif; ?>
 
-                <input type="text" name="nome" placeholder="Nome do local" value="<?php echo $localEdicao['nome'] ?? ''; ?>" required>
+                <input type="text" name="nome" placeholder="Nome do local" value="<?php echo htmlspecialchars($valNome); ?>" required>
 
-                <textarea name="descricao" placeholder="Descrição breve" rows="2" required><?php echo $localEdicao['descricao'] ?? ''; ?></textarea>
+                <textarea name="descricao" placeholder="Descrição breve" rows="2" required><?php echo htmlspecialchars($valDescricao); ?></textarea>
 
-                <textarea name="historia" placeholder="História completa" rows="4"><?php echo $localEdicao['historia'] ?? ''; ?></textarea>
+                <textarea name="historia" placeholder="História completa" rows="4"><?php echo htmlspecialchars($valHistoria); ?></textarea>
 
                 <select name="categoria" required>
-                    <?php foreach ($categorias as $cat):
-                        $selecionado = (isset($localEdicao['categoria']) && $localEdicao['categoria'] === $cat) ? 'selected' : '';
-                    ?>
-                        <option value="<?php echo $cat; ?>" <?php echo $selecionado; ?>><?php echo $cat; ?></option>
-                    <?php endforeach; ?>
+                    <option value="Patrimônio Histórico" <?php if ($valCategoria == 'Patrimônio Histórico') { echo 'selected'; } ?>>Patrimônio Histórico</option>
+                    <option value="Patrimônio Religioso" <?php if ($valCategoria == 'Patrimônio Religioso') { echo 'selected'; } ?>>Patrimônio Religioso</option>
+                    <option value="Patrimônios Imateriais" <?php if ($valCategoria == 'Patrimônios Imateriais') { echo 'selected'; } ?>>Patrimônios Imateriais</option>
+                    <option value="Cultura" <?php if ($valCategoria == 'Cultura') { echo 'selected'; } ?>>Cultura</option>
+                    <option value="Tradição Gaúcha" <?php if ($valCategoria == 'Tradição Gaúcha') { echo 'selected'; } ?>>Tradição Gaúcha</option>
+                    <option value="Turismo" <?php if ($valCategoria == 'Turismo') { echo 'selected'; } ?>>Turismo</option>
+                    <option value="Integração Regional" <?php if ($valCategoria == 'Integração Regional') { echo 'selected'; } ?>>Integração Regional</option>
                 </select>
 
-                <input type="text" name="latitude" placeholder="Latitude (ex: -29.7555)" value="<?php echo $localEdicao['latitude'] ?? ''; ?>" required>
-                <input type="text" name="longitude" placeholder="Longitude (ex: -57.0878)" value="<?php echo $localEdicao['longitude'] ?? ''; ?>" required>
+                <input type="text" name="latitude" placeholder="Latitude (ex: -29.7555)" value="<?php echo $valLatitude; ?>" required>
+                <input type="text" name="longitude" placeholder="Longitude (ex: -57.0878)" value="<?php echo $valLongitude; ?>" required>
 
-                <input type="text" name="periodo_historico" placeholder="Período histórico" value="<?php echo $localEdicao['periodo_historico'] ?? ''; ?>">
+                <input type="text" name="periodo_historico" placeholder="Período histórico" value="<?php echo htmlspecialchars($valPeriodo); ?>">
 
-                <textarea name="curiosidades" placeholder="Curiosidades" rows="2"><?php echo $localEdicao['curiosidades'] ?? ''; ?></textarea>
+                <textarea name="curiosidades" placeholder="Curiosidades" rows="2"><?php echo htmlspecialchars($valCuriosidades); ?></textarea>
 
-                <textarea name="importancia" placeholder="Importância para Uruguaiana" rows="2"><?php echo $localEdicao['importancia'] ?? ''; ?></textarea>
+                <textarea name="importancia" placeholder="Importância para Uruguaiana" rows="2"><?php echo htmlspecialchars($valImportancia); ?></textarea>
 
                 <label style="font-size:0.85rem; color:rgba(255,255,255,0.7);">Imagem principal do local</label>
                 <input type="file" name="imagem_upload" accept=".jpg,.jpeg,.png,.webp">
 
-                <?php if (!empty($localEdicao['imagem'])): ?>
-                    <img src="<?php echo $localEdicao['imagem']; ?>" class="admin-img-preview" alt="Imagem atual">
+                <?php if ($valImagem != ""): ?>
+                    <img src="<?php echo $valImagem; ?>" class="admin-img-preview" alt="Imagem atual">
                 <?php endif; ?>
 
-                <button type="submit"><?php echo $localEdicao ? 'Salvar alterações' : 'Cadastrar local'; ?></button>
+                <?php if ($editando): ?>
+                    <button type="submit">Salvar alterações</button>
+                <?php else: ?>
+                    <button type="submit">Cadastrar local</button>
+                <?php endif; ?>
             </form>
         </section>
 
-        <?php if ($localEdicao): ?>
-        <section class="admin-card">
+        <?php if ($editando): ?>
+        <section class="admin-card card-form">
             <h2>Linha do tempo de "<?php echo $localEdicao['nome']; ?>"</h2>
 
             <form method="POST" enctype="multipart/form-data">
@@ -212,27 +270,31 @@ $resLocais = mysqli_query($conexao, $sqlLocais);
                 <input type="hidden" name="local_id" value="<?php echo $localEdicao['id']; ?>">
 
                 <input type="text" name="periodo" placeholder="Período (ex: Década de 1940)" required>
-                <input type="text" name="legenda" placeholder="Legenda da imagem">
+                <input type="text" name="legenda" placeholder="Fonte da Imagem">
                 <input type="file" name="imagem_timeline" accept=".jpg,.jpeg,.png,.webp" required>
 
                 <button type="submit">Adicionar imagem à linha do tempo</button>
             </form>
 
             <div style="margin-top: 20px;">
-                <?php if (empty($timelineLocal)): ?>
+                <?php if (mysqli_num_rows($resTimeline) == 0): ?>
                     <p class="admin-vazio">Nenhuma imagem cadastrada ainda para este local.</p>
                 <?php endif; ?>
 
-                <?php foreach ($timelineLocal as $img): ?>
+                <?php while ($img = mysqli_fetch_assoc($resTimeline)): ?>
                     <div class="timeline-admin-item">
                         <img src="<?php echo $img['imagem']; ?>" alt="<?php echo $img['periodo']; ?>">
                         <div class="timeline-info">
                             <div class="timeline-periodo"><?php echo $img['periodo']; ?></div>
-                            <div class="timeline-legenda"><?php echo $img['legenda']; ?></div>
+                            <div class="timeline-legenda">
+                                <?php if ($img['legenda'] != ""): ?>
+                                    Fonte: <?php echo htmlspecialchars($img['legenda']); ?>
+                                <?php endif; ?>
+                            </div>
                         </div>
                         <a href="admin-locais.php?excluir_timeline=<?php echo $img['id']; ?>&local_id=<?php echo $localEdicao['id']; ?>">Excluir</a>
                     </div>
-                <?php endforeach; ?>
+                <?php endwhile; ?>
             </div>
         </section>
         <?php endif; ?>

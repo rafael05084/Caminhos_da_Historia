@@ -2,6 +2,12 @@
 session_start();
 require "conecta.php";
 
+$erro = "";
+$msgBanido = "Sua conta foi banida do sistema por ter um causo rejeitado 3 vezes.";
+if (isset($_GET['banido'])) {
+    $erro = $msgBanido;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $usuario = $_POST['usuario'];
@@ -20,7 +26,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // valida o usuário
-    if (password_verify($senha, $dados['senha'])) {
+    if (password_verify($senha, $dados['senha']) && $dados['banido'] == 1) {
+
+        // usuário banido: não cria sessão
+        $erro = $msgBanido;
+
+    } elseif (password_verify($senha, $dados['senha'])) {
 
         // cria as variáveis de sessão
         $_SESSION['id'] = $dados['id'];
@@ -71,6 +82,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div class="auth-card">
         <form method="POST">
             <h1>Faça seu login</h1>
+
+            <?php if ($erro): ?>
+                <p class="admin-msg"><?php echo htmlspecialchars($erro); ?></p>
+            <?php endif; ?>
 
             <input type="email" name="usuario" placeholder="E-mail" required>
             <br><br>

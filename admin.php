@@ -8,8 +8,16 @@ if (!isset($_SESSION['usuario']) || $_SESSION['nivel'] !== 'administrador') {
 }
 
 $mensagem = "";
-$cadastrado = isset($_GET['cadastrado']);
-$removido = (isset($_GET['removido']) && in_array($_GET['removido'], ['moderador', 'usuario'])) ? $_GET['removido'] : null;
+
+// avisos que aparecem depois de uma ação (vêm pela URL)
+$cadastrado = false;
+$removido = "";
+if (isset($_GET['cadastrado'])) {
+    $cadastrado = true;
+}
+if (isset($_GET['removido'])) {
+    $removido = $_GET['removido'];
+}
 
 // ---------- Cadastrar moderador ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -36,13 +44,18 @@ if (isset($_GET['remover'])) {
     $id = (int) $_GET['remover'];
 
     // só permite remover moderadores e usuários comuns (nunca o administrador)
-    $resNivel = mysqli_query($conexao, "SELECT nivel FROM usuarios WHERE id = $id AND nivel IN ('moderador', 'comum')");
-    $alvo = mysqli_fetch_assoc($resNivel);
+    $sql = "SELECT nivel FROM usuarios WHERE id = $id AND (nivel = 'moderador' OR nivel = 'comum')";
+    $res = mysqli_query($conexao, $sql);
 
-    if ($alvo) {
+    if (mysqli_num_rows($res) > 0) {
+        $alvo = mysqli_fetch_assoc($res);
         mysqli_query($conexao, "DELETE FROM usuarios WHERE id = $id");
-        $tipo = ($alvo['nivel'] === 'moderador') ? 'moderador' : 'usuario';
-        header("Location:admin.php?removido=$tipo");
+
+        if ($alvo['nivel'] == 'moderador') {
+            header("Location:admin.php?removido=moderador");
+        } else {
+            header("Location:admin.php?removido=usuario");
+        }
     } else {
         header("Location:admin.php");
     }
@@ -257,13 +270,18 @@ $resUsu = mysqli_query($conexao, $sqlUsu);
     </div>
     <?php endif; ?>
 
-    <?php if ($removido): ?>
+    <?php if ($removido == 'moderador' || $removido == 'usuario'): ?>
     <!-- Remoção concluída (vermelho) -->
     <div class="modal-adm-overlay aberto" id="modalResultado">
         <div class="modal-adm-box vermelho">
             <div class="modal-adm-icone">&#10005;</div>
-            <h3><?php echo ($removido === 'moderador') ? 'Moderador removido!' : 'Usuário removido!'; ?></h3>
-            <p><?php echo ($removido === 'moderador') ? 'O moderador foi removido do sistema.' : 'O usuário foi removido do sistema.'; ?></p>
+            <?php if ($removido == 'moderador'): ?>
+                <h3>Moderador removido!</h3>
+                <p>O moderador foi removido do sistema.</p>
+            <?php else: ?>
+                <h3>Usuário removido!</h3>
+                <p>O usuário foi removido do sistema.</p>
+            <?php endif; ?>
             <div class="modal-adm-acoes">
                 <button type="button" class="btn-modal" id="btnOkResultado">OK</button>
             </div>
