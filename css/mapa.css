@@ -3,6 +3,8 @@
    mapa.css — Mapa Histórico Interativo
    ============================================= */
 
+/* Estilo base da página do mapa: remove margens padrão do navegador, aplica tipografia sans-serif
+   e herda a cor de fundo escura do tema principal com fallback explícito (#0d1e3d) */
 body.mapa-page {
     margin: 0;
     padding: 0;
@@ -12,6 +14,7 @@ body.mapa-page {
 }
 
 /* ---------- Cabeçalho ---------- */
+/* Barra superior compacta em Flexbox: posiciona o botão "Início" à esquerda e o título do sistema à direita */
 .mapa-header {
     display: flex;
     align-items: center;
@@ -25,6 +28,7 @@ body.mapa-page {
     text-align: right;
 }
 
+/* Tipografia serifada (Playfair Display) para remeter à estética editorial/histórica */
 .mapa-header h1 {
     font-family: 'Playfair Display', serif;
     font-size: 1.2rem;
@@ -41,6 +45,7 @@ body.mapa-page {
     text-transform: uppercase;
 }
 
+/* Botão de navegação em formato pílula (border-radius: 999px) com borda fina e transição suave */
 .mapa-voltar {
     text-decoration: none;
     color: #fff;
@@ -57,6 +62,7 @@ body.mapa-page {
 }
 
 /* ---------- Barra de pesquisa e filtros ---------- */
+/* Barra de ferramentas com flex-wrap: permite que os botões quebrem linha automaticamente em telas menores */
 .mapa-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -67,6 +73,7 @@ body.mapa-page {
     border-bottom: 1px solid rgba(255,255,255,0.08);
 }
 
+/* Campo de busca textual arredondado (flex: 0 1 320px limita a largura máxima a 320px, mas permite encolher) */
 #pesquisa-local {
     flex: 0 1 320px;
     padding: 10px 16px;
@@ -88,6 +95,7 @@ body.mapa-page {
     gap: 8px;
 }
 
+/* Botões de filtro por categoria (estado inativo transparente com borda sutil) */
 .filtro-btn {
     background-color: transparent;
     border: 1px solid rgba(255,255,255,0.3);
@@ -104,20 +112,25 @@ body.mapa-page {
     border-color: #fff;
 }
 
+/* Estado ativo do filtro selecionado, destacado na cor institucional vermelha (#C0392B) */
 .filtro-btn.ativo {
     background-color: #C0392B;
     border-color: #C0392B;
 }
 
 /* ---------- Mapa ---------- */
+/* Cálculo dinâmico de altura: 100vh menos os ~140px ocupados pelo cabeçalho e toolbar.
+   Isso faz o mapa preencher exatamente o restante da tela sem barra de rolagem dupla */
 #mapa {
     width: 100%;
     height: calc(100vh - 140px);
     min-height: 420px;
-    background-color: #e8dcc8;
+    background-color: #e8dcc8; /* Cor bege suave exibida enquanto os tiles do OpenStreetMap carregam */
 }
 
 /* ---------- Popup Leaflet customizado ---------- */
+/* Sobrescreve as classes internas do Leaflet (.leaflet-popup-*) para integrar o balão branco padrão
+   à paleta escura do projeto */
 .leaflet-popup-content-wrapper {
     background-color: #132447;
     color: #fff;
@@ -150,6 +163,7 @@ body.mapa-page {
     margin: 0 0 10px 0;
 }
 
+/* Botão "Ver história" dentro do popup que dispara a abertura do modal completo */
 .popup-local button {
     background-color: #C0392B;
     color: #fff;
@@ -166,6 +180,8 @@ body.mapa-page {
 }
 
 /* ---------- Modal de detalhes ---------- */
+/* Camada escura sobreposta a toda a tela (position: fixed; inset: 0).
+   z-index: 1000 garante que fique acima dos controles de zoom/atribuição do Leaflet */
 .modal-overlay {
     display: none;
     position: fixed;
@@ -177,10 +193,13 @@ body.mapa-page {
     padding: 24px;
 }
 
+/* Classe adicionada via JavaScript para exibir o modal centralizado */
 .modal-overlay.aberto {
     display: flex;
 }
 
+/* Caixa interna do modal com limite de altura (85vh) e rolagem própria (overflow-y: auto)
+   para comportar textos históricos longos e listas de causos sem estourar a tela */
 .modal-box {
     background-color: #0d1e3d;
     border: 1px solid rgba(255,255,255,0.12);
@@ -223,6 +242,7 @@ body.mapa-page {
     color: rgba(255,255,255,0.9);
 }
 
+/* Botão 'X' posicionado no canto superior direito do modal */
 .modal-fechar {
     position: absolute;
     top: 18px;
@@ -235,6 +255,7 @@ body.mapa-page {
 }
 
 /* ---------- Pin customizado (SVG) ---------- */
+/* Remove o quadrado branco padrão do L.divIcon do Leaflet e aplica sombra projetada no vetor SVG */
 .pin-icone {
     background: transparent;
     border: none;
@@ -242,6 +263,7 @@ body.mapa-page {
 }
 
 /* ---------- Nome do local sob o marcador (estilo balão) ---------- */
+/* Estiliza o Tooltip permanente do Leaflet para parecer uma etiqueta cartográfica limpa embaixo de cada pino */
 .marcador-label {
     background-color: #0d1e3d;
     border: 2px solid #1a3766;
@@ -255,11 +277,13 @@ body.mapa-page {
     white-space: nowrap;
 }
 
+/* Remove a setinha triangular padrão do tooltip do Leaflet */
 .marcador-label::before {
     display: none;
 }
 
 /* ---------- Imagem no popup ---------- */
+/* object-fit: cover garante enquadramento proporcional da foto sem distorção */
 .popup-imagem {
     width: 100%;
     height: 110px;
@@ -303,6 +327,7 @@ body.mapa-page {
     margin-bottom: 10px;
 }
 
+/* Abas selecionáveis de períodos históricos (ex: "1940", "1970") */
 .timeline-tab {
     background-color: transparent;
     border: 1px solid rgba(255,255,255,0.25);
@@ -359,6 +384,7 @@ body.mapa-page {
 }
 
 /* ---------- Responsivo ---------- */
+/* Adapta a barra de ferramentas para telas estreitas (celulares) empilhando busca e filtros */
 @media (max-width: 700px) {
     .mapa-header, .mapa-toolbar {
         padding: 12px 16px;

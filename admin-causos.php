@@ -1,15 +1,19 @@
 <?php
+// Inicia a sessão para acessar os dados do usuário autenticado ($_SESSION)
 session_start();
+// Importa a conexão com o banco de dados MySQL (require interrompe a execução se o arquivo faltar)
 require "conecta.php";
+// Importa as constantes/variáveis globais de regra de negócio ($limiteRejeicoes e $urlSite)
 require "config.php";
 
-// só administrador e moderador entram aqui
+// Controle de Acesso Baseado em Papéis (RBAC):
+// Bloqueia visitantes e usuários comuns, permitindo apenas 'administrador' e 'moderador'
 if (!isset($_SESSION['usuario']) || ($_SESSION['nivel'] !== 'administrador' && $_SESSION['nivel'] !== 'moderador')) {
     header("Location:login.php");
     exit;
 }
 
-// avisos que aparecem depois de uma ação (vêm pela URL)
+// Flags booleanas de feedback visual recuperadas via URL (padrão Post/Redirect/Get - PRG)
 $cadastrado = false;
 $aprovado = false;
 $rejeitado = false;
@@ -38,15 +42,19 @@ if (isset($_GET['email']) && $_GET['email'] == 'ok') {
 
 // ---------- Cadastrar causo (feito pelo moderador, já entra aprovado) ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['acao'] == 'salvar_causo') {
+    // Cast para inteiro (int) evita SQL Injection no ID do local
     $local_id = (int) $_POST['local_id'];
+    // Escapa caracteres especiais (aspas) nos campos textuais antes de montar a query SQL
     $titulo = mysqli_real_escape_string($conexao, $_POST['titulo']);
     $texto = mysqli_real_escape_string($conexao, $_POST['texto']);
     $usuario_id = $_SESSION['id'];
 
+    // Regra de negócio: causo cadastrado diretamente pela equipe de curadoria já nasce com status = 'aprovado'
     $sql = "INSERT INTO causos (local_id, usuario_id, titulo, texto, status)
             VALUES ($local_id, $usuario_id, '$titulo', '$texto', 'aprovado')";
     mysqli_query($conexao, $sql);
 
+    // Redireciona via GET (PRG) para evitar duplicação caso o moderador atualize a página (F5)
     header("Location:admin-causos.php?cadastrado=1");
     exit;
 }
@@ -54,9 +62,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['acao'] == 'salvar_causo') {
 // ---------- Rejeitar causo (precisa de motivo e avisa o usuário por e-mail) ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['acao'] == 'rejeitar') {
     $id = (int) $_POST['id'];
+    // trim() remove espaços vazios nas pontas para impedir que o moderador envie um motivo em branco
     $motivoPuro = trim($_POST['motivo']);
 
-    // o motivo é obrigatório
+    // Validação obrigatória: todo causo rejeitado exige justificativa clara para o cidadão
     if ($motivoPuro == "") {
         header("Location:admin-causos.php?erro=motivo");
         exit;
@@ -64,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['acao'] == 'rejeitar') {
 
     $motivo = mysqli_real_escape_string($conexao, $motivoPuro);
 
-    // busca o causo junto com os dados do autor e do local
+    // Consulta relacional com JOIN em 3 tabelas para recuperar dados do causo, do autor e do local histórico
     $sql = "SELECT c.*, u.nome AS autor_nome, u.usuario AS autor_email, u.nivel AS autor_nivel, l.nome AS local_nome
             FROM causos c
             JOIN usuarios u ON u.id = c.usuario_id
@@ -72,6 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['acao'] == 'rejeitar') {
             WHERE c.id = $id AND c.status = 'pendente'";
     $res = mysqli_query($conexao, $sql);
 
+    // Se o causo não existir ou já tiver sido julgado por outro moderador, retorna ao painel
     if (mysqli_num_rows($res) == 0) {
         header("Location:admin-causos.php");
         exit;
@@ -79,14 +89,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['acao'] == 'rejeitar') {
 
     $causoRej = mysqli_fetch_assoc($res);
 
-    // conta mais uma rejeição e guarda o motivo
+    // Incrementa o contador acumulativo de rejeições e salva o motivo da recusa no banco
     $rejeicoes = $causoRej['rejeicoes'] + 1;
     $sql = "UPDATE causos
             SET status = 'rejeitado', motivo_rejeicao = '$motivo', rejeicoes = $rejeicoes
             WHERE id = $id";
     mysqli_query($conexao, $sql);
 
-    // na 3ª rejeição do mesmo causo o usuário é banido (só usuário comum)
+    // Regra disciplinar do TCC: ao atingir o limite de 3 rejeições no mesmo causo, usuários comuns são banidos automaticamente
     $banir = false;
     if ($rejeicoes >= $limiteRejeicoes && $causoRej['autor_nivel'] == 'comum') {
         $banir = true;
@@ -94,13 +104,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['acao'] == 'rejeitar') {
         mysqli_query($conexao, "UPDATE usuarios SET banido = 1 WHERE id = $idAutor");
     }
 
-    // monta o e-mail para o usuário
+    // Sanitiza os dados com htmlspecialchars() e nl2br() antes de inseri-los no HTML do e-mail (previne HTML Injection)
     $para = $causoRej['autor_email'];
     $nome = htmlspecialchars($causoRej['autor_nome']);
     $tituloEmail = htmlspecialchars($causoRej['titulo']);
     $localEmail = htmlspecialchars($causoRej['local_nome']);
     $motivoEmail = nl2br(htmlspecialchars($motivoPuro));
 
+    // Monta o corpo do e-mail conforme o desfecho (banimento definitivo ou oportunidade de correção)
     if ($banir) {
         $assunto = "Sua conta foi banida";
         $mensagem = "<p>Olá, <b>" . $nome . "</b>.</p>";
@@ -113,14 +124,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['acao'] == 'rejeitar') {
         $mensagem = "<p>Olá, <b>" . $nome . "</b>.</p>";
         $mensagem = $mensagem . "<p>Seu causo <b>" . $tituloEmail . "</b> (sobre " . $localEmail . ") foi <b>rejeitado</b> pelo moderador.</p>";
         $mensagem = $mensagem . "<p><b>Motivo:</b><br>" . $motivoEmail . "</p>";
-        $mensagem = $mensagem . "<p>Você pode corrigir e reenviar o causo em <a href='" . $urlSite . "/meus-causos.php'>Meus causos</a>.</p>";
+        // Envia link direto passando ?reenviar=ID para facilitar a edição pelo autor
+        $mensagem = $mensagem . "<p>Você pode corrigir e reenviar o causo <a href='" . $urlSite . "/enviar-causo.php?reenviar=" . $id . "'>clicando aqui</a> (é preciso estar logado no sistema).</p>";
         $mensagem = $mensagem . "<p><b>Atenção:</b> esta foi a rejeição " . $rejeicoes . " de " . $limiteRejeicoes . ". Se o causo for rejeitado mais " . $restantes . " vez(es), sua conta será banida.</p>";
     }
 
-    // envia (o arquivo enviar-email.php usa $para, $assunto e $mensagem)
+    // Invoca o módulo desacoplado de envio SMTP (PHPMailer)
     require "enviar-email.php";
 
-    // volta para o painel com o aviso
+    // Registra eventual erro técnico de SMTP na sessão para exibir ao moderador
+    $_SESSION['erro_email'] = $erroEmail ?? 'Erro desconhecido';
+
+    // Constrói a URL de retorno com os parâmetros de feedback
     $destino = "admin-causos.php?rejeitado=1";
     if ($emailEnviado) {
         $destino = $destino . "&email=ok";
@@ -135,6 +150,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_POST['acao'] == 'rejeitar') {
 // ---------- Aprovar ----------
 if (isset($_GET['aprovar'])) {
     $id = (int) $_GET['aprovar'];
+    // Altera status para 'aprovado', liberando a exibição pública no mapa interativo
     mysqli_query($conexao, "UPDATE causos SET status = 'aprovado' WHERE id = $id AND status = 'pendente'");
     header("Location:admin-causos.php?aprovado=1");
     exit;
@@ -149,27 +165,35 @@ if (isset($_GET['excluir'])) {
 }
 
 // ---------- Locais para o select ----------
+// Busca todos os pontos históricos em ordem alfabética para preencher o formulário de cadastro rápido
 $sqlLocais = "SELECT id, nome FROM locais ORDER BY nome ASC";
 $resLocais = mysqli_query($conexao, $sqlLocais);
 
 // ---------- Listas das abas ----------
+// Consulta SQL base reutilizada para alimentar as três abas de curadoria
 $sqlBase = "SELECT c.*, l.nome AS local_nome, u.nome AS autor
             FROM causos c
             JOIN locais l ON l.id = c.local_id
             JOIN usuarios u ON u.id = c.usuario_id";
 
-// aba 1: esperando decisão do moderador
+// Aba 1: Fila FIFO (First-In, First-Out — ORDER BY data_cadastro ASC) para analisar os envios mais antigos primeiro
 $sqlPendentes = $sqlBase . " WHERE c.status = 'pendente' ORDER BY c.data_cadastro ASC";
 $resPendentes = mysqli_query($conexao, $sqlPendentes);
 
-// aba 2: rejeitados que o usuário ainda pode corrigir e reenviar
+// Aba 2: Causos devolvidos ao cidadão que ainda possuem tentativas restantes (< 3)
 $sqlCorrecao = $sqlBase . " WHERE c.status = 'rejeitado' AND c.rejeicoes < $limiteRejeicoes ORDER BY c.data_cadastro DESC";
 $resCorrecao = mysqli_query($conexao, $sqlCorrecao);
 
-// aba 3: aprovados e rejeitados em definitivo (usuário banido)
+// Aba 3: Histórico final (causos aprovados ou rejeitados em definitivo com banimento)
 $sqlHistorico = $sqlBase . " WHERE c.status = 'aprovado' OR (c.status = 'rejeitado' AND c.rejeicoes >= $limiteRejeicoes) ORDER BY c.data_cadastro DESC LIMIT 100";
 $resHistorico = mysqli_query($conexao, $sqlHistorico);
 
+// Verificação defensiva caso as colunas de moderação ainda não tenham sido criadas no banco
+if (!$resPendentes || !$resCorrecao || !$resHistorico) {
+    exit("O banco de dados precisa ser atualizado. Abra o arquivo atualizar-banco.php no navegador uma vez e tente de novo.");
+}
+
+// Contadores exibidos nos botões das abas
 $qtdPendentes = mysqli_num_rows($resPendentes);
 $qtdCorrecao = mysqli_num_rows($resCorrecao);
 $qtdHistorico = mysqli_num_rows($resHistorico);
@@ -182,13 +206,15 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Painel do Moderador - Caminhos da História</title>
+    <!-- Fontes tipográficas Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700&family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Folha de estilos administrativa com cache busting dinâmico -->
     <link rel="stylesheet" href="css/admin.css?v=<?php echo time(); ?>">
 
     <style>
-        /* formulário de cadastro centralizado */
+        /* Centralização dos formulários internos dos cards */
         .card-form h2 { text-align: center; }
         .card-form form { margin-left: auto; margin-right: auto; }
 
@@ -198,6 +224,7 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
             gap: 12px;
         }
 
+        /* Botão secundário transparente para limpar campos */
         .btn-redefinir {
             background-color: transparent;
             color: #fff;
@@ -214,7 +241,7 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
             background-color: rgba(255, 255, 255, 0.12);
         }
 
-        /* abas */
+        /* Sistema de navegação por abas (Pendentes, Aguardando correção, Histórico) */
         .abas {
             display: flex;
             flex-wrap: wrap;
@@ -245,6 +272,7 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
             border-color: #C0392B;
         }
 
+        /* Painéis das abas ocultos por padrão e exibidos apenas quando possuem a classe 'aberto' */
         .aba-painel {
             display: none;
         }
@@ -253,7 +281,7 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
             display: block;
         }
 
-        /* status: verde = aprovado, vermelho = rejeitado */
+        /* Etiquetas visuais (Badges) de status: verde = aprovado, vermelho = rejeitado */
         .badge-status {
             display: inline-block;
             border-radius: 999px;
@@ -265,6 +293,7 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
         .badge-aprovado  { background-color: #2e9e5b; }
         .badge-rejeitado { background-color: #C0392B; }
 
+        /* Destaque visual para o motivo da rejeição e avisos de reenvio */
         .caixa-motivo {
             background-color: rgba(192, 57, 43, 0.18);
             border: 1px solid #C0392B;
@@ -300,7 +329,7 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
             background-color: #a93226;
         }
 
-        /* ---------- Modais ---------- */
+        /* ---------- Modais de confirmação e feedback ---------- */
         .modal-adm-overlay {
             display: none;
             position: fixed;
@@ -316,6 +345,7 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
             display: flex;
         }
 
+        /* Uso de variáveis CSS (--cor e --txt) para tematizar facilmente os modais (verde, vermelho, aviso) */
         .modal-adm-box {
             background-color: #132447;
             border-top: 5px solid var(--cor);
@@ -400,10 +430,23 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
             background-color: transparent;
             border: 1px solid rgba(255, 255, 255, 0.5);
         }
+
+        .btn-modal.ok {
+            background-color: #2e9e5b;
+        }
+
+        .btn-modal.perigo {
+            background-color: #C0392B;
+        }
+
+        .modal-adm-box.aviso p {
+            color: rgba(255, 255, 255, 0.88);
+        }
     </style>
 </head>
 <body class="admin-page" style="background-image: linear-gradient(135deg, rgba(13,30,61,0.88) 0%, rgba(13,30,61,0.72) 50%, rgba(13,30,61,0.85) 100%), url('css/fundo.png'); background-size: cover; background-position: center; background-attachment: fixed;">
 
+    <!-- Cabeçalho do painel com navegação rápida para o mapa, gestão de locais e saída -->
     <header class="admin-header">
         <div>
             <h1>Painel do Moderador</h1>
@@ -418,10 +461,13 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
 
     <main class="admin-main">
 
+        <!-- Card 1: Formulário para o próprio moderador registrar um causo oficial -->
         <section class="admin-card card-form">
             <h2>Cadastrar novo causo</h2>
 
-            <form method="POST">
+            <!-- Atributos data-* alimentam o modal genérico de confirmação antes da submissão -->
+            <form method="POST" class="confirmar"
+                data-titulo="Cadastrar causo?" data-texto="Deseja cadastrar este causo? Ele já será publicado como aprovado." data-botao="Sim, cadastrar" data-cor="ok">
                 <input type="hidden" name="acao" value="salvar_causo">
 
                 <select name="local_id" required>
@@ -442,6 +488,7 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
             </form>
         </section>
 
+        <!-- Card 2: Fila de curadoria dividida em 3 abas -->
         <section class="admin-card">
             <h2>Causos</h2>
 
@@ -451,7 +498,7 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
                 <button type="button" class="aba" data-alvo="aba-historico">Histórico (<?php echo $qtdHistorico; ?>)</button>
             </div>
 
-            <!-- Aba 1: pendentes de aprovação -->
+            <!-- Aba 1: Pendentes de aprovação -->
             <div class="aba-painel aberto" id="aba-pendentes">
                 <?php if ($qtdPendentes === 0): ?>
                     <p class="admin-vazio">Nenhum causo pendente no momento.</p>
@@ -464,6 +511,7 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
                             <span class="causo-local"><?php echo htmlspecialchars($causo['local_nome']); ?></span>
                         </div>
 
+                        <!-- Alerta visual caso o causo seja um reenvio corrigido após rejeição anterior -->
                         <?php if ($causo['rejeicoes'] > 0): ?>
                             <div class="caixa-aviso">
                                 Causo reenviado após correção (já rejeitado <?php echo $causo['rejeicoes']; ?> de <?php echo $limiteRejeicoes; ?> vezes).<br>
@@ -477,16 +525,18 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
                         </div>
                         <div class="causo-acoes">
                             <a href="admin-causos.php?aprovar=<?php echo $causo['id']; ?>" class="btn-aprovar">Aprovar</a>
+                            <!-- Botão que abre o modal exigindo justificativa escrita da rejeição -->
                             <button type="button" class="btn-vermelho btn-abrir-rejeitar"
                                     data-id="<?php echo $causo['id']; ?>"
                                     data-titulo="<?php echo htmlspecialchars($causo['titulo']); ?>">Rejeitar</button>
-                            <a href="admin-causos.php?excluir=<?php echo $causo['id']; ?>" class="btn-rejeitar">Excluir</a>
+                            <a href="admin-causos.php?excluir=<?php echo $causo['id']; ?>" class="btn-rejeitar confirmar"
+                               data-titulo="Excluir causo?" data-texto="Deseja excluir o causo &quot;<?php echo htmlspecialchars($causo['titulo']); ?>&quot;? Essa ação não pode ser desfeita." data-botao="Sim, excluir" data-cor="perigo">Excluir</a>
                         </div>
                     </div>
                 <?php endwhile; ?>
             </div>
 
-            <!-- Aba 2: rejeitados que o usuário vai corrigir e reenviar -->
+            <!-- Aba 2: Rejeitados que o usuário vai corrigir e reenviar -->
             <div class="aba-painel" id="aba-correcao">
                 <?php if ($qtdCorrecao === 0): ?>
                     <p class="admin-vazio">Nenhum causo aguardando correção do usuário.</p>
@@ -513,13 +563,14 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
                             Rejeição <?php echo $causo['rejeicoes']; ?> de <?php echo $limiteRejeicoes; ?>.
                         </div>
                         <div class="causo-acoes">
-                            <a href="admin-causos.php?excluir=<?php echo $causo['id']; ?>" class="btn-rejeitar">Excluir</a>
+                            <a href="admin-causos.php?excluir=<?php echo $causo['id']; ?>" class="btn-rejeitar confirmar"
+                               data-titulo="Excluir causo?" data-texto="Deseja excluir o causo &quot;<?php echo htmlspecialchars($causo['titulo']); ?>&quot;? Essa ação não pode ser desfeita." data-botao="Sim, excluir" data-cor="perigo">Excluir</a>
                         </div>
                     </div>
                 <?php endwhile; ?>
             </div>
 
-            <!-- Aba 3: histórico -->
+            <!-- Aba 3: Histórico consolidado -->
             <div class="aba-painel" id="aba-historico">
                 <?php if ($qtdHistorico === 0): ?>
                     <p class="admin-vazio">Nenhum causo no histórico ainda.</p>
@@ -553,7 +604,8 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
                                 —
                             <?php endif; ?>
                         </td>
-                        <td><a href="admin-causos.php?excluir=<?php echo $causo['id']; ?>">Excluir</a></td>
+                        <td><a href="admin-causos.php?excluir=<?php echo $causo['id']; ?>" class="confirmar"
+                               data-titulo="Excluir causo?" data-texto="Deseja excluir o causo &quot;<?php echo htmlspecialchars($causo['titulo']); ?>&quot;? Essa ação não pode ser desfeita." data-botao="Sim, excluir" data-cor="perigo">Excluir</a></td>
                     </tr>
                     <?php endwhile; ?>
                 </table>
@@ -581,6 +633,7 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
         </div>
     </div>
 
+    <!-- Modais de resultado exibidos condicionalmente após redirecionamento PRG -->
     <?php if ($cadastrado): ?>
     <div class="modal-adm-overlay aberto" id="modalResultado">
         <div class="modal-adm-box verde">
@@ -612,7 +665,8 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
                 <?php if ($emailOk): ?>
                     O usuário foi avisado por e-mail e poderá corrigir e reenviar o causo.
                 <?php else: ?>
-                    O causo foi rejeitado, mas não foi possível enviar o e-mail ao usuário (confira a configuração de e-mail do servidor). Ele ainda verá o motivo na página "Meus causos".
+                    O causo foi rejeitado, mas não foi possível enviar o e-mail ao usuário.<br>
+                    <b>Erro real:</b> <?php echo htmlspecialchars($_SESSION['erro_email'] ?? 'Nenhum'); ?>
                 <?php endif; ?>
             </p>
             <?php if ($usuarioBanido): ?>
@@ -635,7 +689,7 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
     <?php endif; ?>
 
     <script>
-        // ---------- Abas ----------
+        // ---------- Alternância entre as abas sem recarregar a página ----------
         document.querySelectorAll('.aba').forEach(function (aba) {
             aba.addEventListener('click', function () {
                 document.querySelectorAll('.aba').forEach(function (a) { a.classList.remove('ativa'); });
@@ -645,11 +699,12 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
             });
         });
 
-        // ---------- Modal de rejeição ----------
+        // ---------- Controle do Modal de Rejeição ----------
         var modalRejeitar = document.getElementById('modalRejeitar');
 
         document.querySelectorAll('.btn-abrir-rejeitar').forEach(function (btn) {
             btn.addEventListener('click', function () {
+                // Injeta dinamicamente o ID e o título do causo clicado no formulário do modal
                 document.getElementById('rejeitarId').value = btn.dataset.id;
                 document.getElementById('textoRejeitar').textContent = 'Causo: "' + btn.dataset.titulo + '". O usuário receberá este motivo por e-mail.';
                 document.getElementById('motivoRejeicao').value = '';
@@ -664,22 +719,101 @@ $qtdHistorico = mysqli_num_rows($resHistorico);
 
         document.getElementById('btnCancelarRejeitar').addEventListener('click', fecharRejeitar);
 
+        // Fecha o modal ao clicar fora da caixa (no fundo escuro)
         modalRejeitar.addEventListener('click', function (e) {
             if (e.target === modalRejeitar) fecharRejeitar();
         });
 
+        // Fecha o modal ao pressionar a tecla ESC
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') fecharRejeitar();
         });
 
-        // ---------- Modal de resultado ----------
+        // ---------- Fechamento do modal de resultado e limpeza da URL ----------
         var btnOk = document.getElementById('btnOkResultado');
         if (btnOk) {
             btnOk.addEventListener('click', function () {
                 document.getElementById('modalResultado').classList.remove('aberto');
+                // history.replaceState limpa os parâmetros ?aprovado=1/?rejeitado=1 da barra de endereços sem recarregar
                 history.replaceState(null, '', 'admin-causos.php');
             });
         }
+    </script>
+
+    <!-- Modal genérico de confirmação antes de cadastrar ou excluir -->
+    <div class="modal-adm-overlay" id="modalConfirma">
+        <div class="modal-adm-box aviso">
+            <div class="modal-adm-icone">!</div>
+            <h3 id="tituloConfirma"></h3>
+            <p id="textoConfirma"></p>
+            <div class="modal-adm-acoes">
+                <button type="button" class="btn-modal cancelar" id="btnCancelarConfirma">Cancelar</button>
+                <button type="button" class="btn-modal ok" id="btnConfirmar">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ---------- Interceptação de ações críticas (cadastrar / excluir) ----------
+        var modalConfirma = document.getElementById('modalConfirma');
+        var formPendente = null;
+        var linkPendente = "";
+
+        function abrirConfirma(elemento) {
+            document.getElementById('tituloConfirma').textContent = elemento.dataset.titulo;
+            document.getElementById('textoConfirma').textContent = elemento.dataset.texto;
+
+            var btnConfirmar = document.getElementById('btnConfirmar');
+            btnConfirmar.textContent = elemento.dataset.botao;
+            btnConfirmar.className = 'btn-modal ' + elemento.dataset.cor;
+
+            modalConfirma.classList.add('aberto');
+        }
+
+        function fecharConfirma() {
+            modalConfirma.classList.remove('aberto');
+            formPendente = null;
+            linkPendente = "";
+        }
+
+        // Intercepta o envio de formulários com classe 'confirmar'
+        document.querySelectorAll('form.confirmar').forEach(function (form) {
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                formPendente = form;
+                linkPendente = "";
+                abrirConfirma(form);
+            });
+        });
+
+        // Intercepta cliques em links de exclusão com classe 'confirmar'
+        document.querySelectorAll('a.confirmar').forEach(function (link) {
+            link.addEventListener('click', function (e) {
+                e.preventDefault();
+                linkPendente = link.href;
+                formPendente = null;
+                abrirConfirma(link);
+            });
+        });
+
+        // Executa a ação armazenada somente após o clique explícito em "Confirmar"
+        document.getElementById('btnConfirmar').addEventListener('click', function () {
+            if (formPendente != null) {
+                formPendente.submit();
+            } else if (linkPendente != "") {
+                window.location.href = linkPendente;
+            }
+        });
+
+        document.getElementById('btnCancelarConfirma').addEventListener('click', fecharConfirma);
+
+        modalConfirma.addEventListener('click', function (e) {
+            if (e.target === modalConfirma) fecharConfirma();
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') fecharConfirma();
+        });
     </script>
 
 </body>

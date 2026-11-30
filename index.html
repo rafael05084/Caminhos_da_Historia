@@ -1,23 +1,31 @@
+<!-- Define que o documento segue o padrão HTML5, garantindo compatibilidade com navegadores modernos e suporte a tags semânticas -->
 <!DOCTYPE html>
+<!-- Define o idioma principal como Português do Brasil (importante para acessibilidade/leitores de tela e SEO) -->
 <html lang="pt-br">
 <head>
+    <!-- Define a codificação UTF-8 para suportar acentuação e caracteres especiais do português (ç, ã, é) sem quebra -->
     <meta charset="UTF-8">
+    <!-- Configura a viewport para responsividade, fazendo o layout se adaptar corretamente a telas de celulares e tablets -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Título exibido na aba do navegador -->
     <title>Caminhos da História - Uruguaiana</title>
     
+    <!-- Otimização de performance: pré-conecta aos servidores do Google Fonts antes mesmo do CSS solicitar as fontes -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- Importa as famílias tipográficas Merriweather (serifada, remete a livros/história) e Inter (sans-serif, alta legibilidade) -->
     <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@300;400;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
     
-    <!-- Link para a pasta css/ -->
+    <!-- Carrega a folha de estilos principal externa. Separa estrutura (HTML) de apresentação (CSS) -->
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-    <!-- NAVBAR -->
+    <!-- NAVBAR: Tag semântica <header> usada para o cabeçalho superior de navegação -->
     <header class="navbar">
         <div class="navbar-logo">
             <div class="logo-icon">
+                <!-- Uso de SVG inline em vez de PNG/JPG: garante nitidez infinita em qualquer resolução (telas Retina/4K) e reduz requisições HTTP -->
                 <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <circle cx="20" cy="20" r="20" fill="#C0392B"/>
                     <path d="M20 8C15.03 8 11 12.03 11 17C11 23.5 20 32 20 32C20 32 29 23.5 29 17C29 12.03 24.97 8 20 8ZM20 20.5C18.07 20.5 16.5 18.93 16.5 17C16.5 15.07 18.07 13.5 20 13.5C21.93 13.5 23.5 15.07 23.5 17C23.5 18.93 21.93 20.5 20 20.5Z" fill="white"/>
@@ -28,25 +36,28 @@
                 <span class="logo-sub">URUGUAIANA</span>
             </div>
         </div>
+        <!-- Botões de ação direcionando para os fluxos de autenticação em PHP -->
         <div class="navbar-actions">
             <a href="cadastro.php" class="btn btn-red">Cadastre-se</a>
             <a href="login.php" class="btn btn-red">Entrar</a>
         </div>
     </header>
 
-    <!-- HERO -->
+    <!-- HERO: Seção de destaque principal (chamada para ação / CTA) -->
     <section class="hero">
         <div class="hero-overlay"></div>
         <div class="hero-content">
-            <!-- Mapa -->
+            <!-- Bloco de pré-visualização do mapa -->
             <div class="map-block">
                 <div class="map-container">
+                    <!-- Imagem estática usada na landing page em vez de carregar o Leaflet aqui: torna o carregamento inicial instantâneo -->
                     <img src="mapauruguaiana.png" alt="Mapa interativo de Uruguaiana" class="map-img">
                 </div>
+                <!-- Redireciona para 'inicial.php', onde o mapa interativo real é carregado -->
                 <a href="inicial.php" class="btn btn-red btn-explore">Explore o mapa</a>
             </div>
 
-            <!-- Texto -->
+            <!-- Texto de apresentação do propósito social/cultural do sistema -->
             <div class="hero-text">
                 <h1>A memória de Uruguaiana<br><span>ao alcance de todos</span></h1>
                 <p>Explore monumentos, espaços históricos, causos e memórias da nossa comunidade. Cadastre-se para contribuir com a história da cidade.</p>
@@ -54,11 +65,12 @@
         </div>
     </section>
 
-    <!-- FEATURES -->
+    <!-- FEATURES: Seção que resume os três pilares funcionais do sistema -->
     <section class="features">
         <div class="features-grid">
             <div class="feature-item">
                 <div class="feature-icon">
+                    <!-- Ícone vetorial SVG representando geolocalização -->
                     <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M24 4C16.27 4 10 10.27 10 18C10 28.5 24 44 24 44C24 44 38 28.5 38 18C38 10.27 31.73 4 24 4ZM24 23C21.24 23 19 20.76 19 18C19 15.24 21.24 13 24 13C26.76 13 29 15.24 29 18C29 20.76 26.76 23 24 23Z" fill="#C0392B"/>
                     </svg>
@@ -71,6 +83,7 @@
 
             <div class="feature-item">
                 <div class="feature-icon">
+                    <!-- Ícone vetorial SVG representando documentos/registros -->
                     <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path d="M36 6H12C9.8 6 8 7.8 8 10V38C8 40.2 9.8 42 12 42H36C38.2 42 40 40.2 40 38V10C40 7.8 38.2 6 36 6ZM16 14H32V18H16V14ZM16 22H32V26H16V22ZM28 30H16V34H28V30Z" fill="#C0392B" opacity="0.85"/>
                         <path d="M34 8C34 8 30 12 28 16C26 20 28 24 28 24C28 24 32 22 34 18C36 14 34 8 34 8Z" fill="#C0392B"/>
@@ -84,6 +97,7 @@
 
             <div class="feature-item">
                 <div class="feature-icon">
+                    <!-- Ícone vetorial SVG representando colaboração comunitária -->
                     <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <circle cx="16" cy="16" r="6" fill="#C0392B"/>
                         <circle cx="32" cy="16" r="6" fill="#C0392B"/>

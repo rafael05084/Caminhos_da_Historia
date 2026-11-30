@@ -4,30 +4,42 @@
 -- Executar no mesmo banco: loginsimples3
 -- =============================================
 
+-- Apaga a tabela caso já exista para permitir recriação limpa do schema e dos dados iniciais
 DROP TABLE IF EXISTS `locais`;
 CREATE TABLE IF NOT EXISTS `locais` (
+  -- Chave Primária (PK) autoincremental que identifica unicamente cada ponto no mapa
   `id` int NOT NULL AUTO_INCREMENT,
+  -- Nome oficial ou popular do espaço histórico/monumento
   `nome` varchar(150) NOT NULL,
+  -- Resumo curto exibido no balão (popup) ao clicar no pino do mapa
   `descricao` text NOT NULL,
+  -- Narrativa histórica aprofundada exibida dentro do modal de detalhes
   `historia` text,
+  -- Classificação cultural usada tanto para definir a cor do pino SVG quanto nos botões de filtro
   `categoria` varchar(100) NOT NULL,
+  -- Precisão geográfica DECIMAL(10,8) e DECIMAL(11,8):
+  -- Garante 8 casas decimais (precisão sub-milimétrica no globo terrestre) sem os erros de arredondamento de FLOAT/DOUBLE
   `latitude` decimal(10,8) NOT NULL,
   `longitude` decimal(11,8) NOT NULL,
+  -- Caminho relativo da fotografia principal do ponto (ex: "uploads/locais/local_...jpg")
   `imagem` varchar(255),
+  -- Época ou século de referência (ex: "Século XIX", "Século XX (1942-1947)")
   `periodo_historico` varchar(100),
+  -- Fatos marcantes e detalhes menos conhecidos sobre o local
   `curiosidades` text,
+  -- Relevância social, econômica ou cultural para a formação de Uruguaiana
   `importancia` text,
+  -- Carimbo automático de data/hora de criação do registro pelo próprio MySQL
   `data_cadastro` timestamp DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- Locais iniciais (coordenadas aproximadas — ajuste fino pelo painel admin)
+-- Carga inicial (Seed Data) fundamentada em historiografia local de Uruguaiana
 INSERT INTO `locais`
 (`nome`, `descricao`, `historia`, `categoria`, `latitude`, `longitude`, `periodo_historico`, `curiosidades`, `importancia`)
 VALUES
 
-
-/* Livro: Uruguaiana na linguagem plástica e histórica (Carlos Fonttes e Daniel Fanti) */
+/* Referência bibliográfica: Livro "Uruguaiana na linguagem plástica e histórica" (Carlos Fonttes e Daniel Fanti) */
 (
   'Ponte Internacional',
   'Ponte rodoferroviária que liga Uruguaiana (Brasil) a Paso de los Libres (Argentina) sobre o Rio Uruguai.',
@@ -39,8 +51,7 @@ VALUES
   'Símbolo da integração entre Brasil e Argentina e um dos principais marcos históricos e econômicos da cidade.'
 ),
 
-
-/* Livro: Uruguaiana na linguagem plástica e histórica (Carlos Fonttes e Daniel Fanti) */
+/* Referência bibliográfica: Livro "Uruguaiana na linguagem plástica e histórica" (Carlos Fonttes e Daniel Fanti) */
 (
   'Praça do Barão',
   'Antiga  "Praça da Matriz" ou "Praça da Rendição"',
@@ -51,7 +62,6 @@ VALUES
   'A Praça Barão do Rio Branco possui um valor inestimável para a história de Uruguaiana por ser o marco zero de seu planejamento urbano e o cenário de um dos acontecimentos mais marcantes do Brasil Imperial. Surgida a partir da própria fundação do município como o espaço central em frente à Igreja Matriz, a praça foi o palco exato em que ocorreu a rendição das tropas paraguaias comandadas pelo Tenente-Coronel Antonio de La Cruz Estigarribia em 1865, episódio decisivo na Guerra do Paraguai que contou com a presença do imperador Dom Pedro II. O local consolidou-se ao longo do tempo como o coração cultural e de memória da cidade, abrigando a estátua do diplomata Barão do Rio Branco e sendo oficialmente reconhecido como Patrimônio Histórico do Município.',
   'A praça foi demarcada originalmente em 1843 pelo engenheiro e agrimensor alemão Schuster. Anos mais tarde, em 1871, o Conselho Municipal tomou a iniciativa oficial de ordenar o plantio de diversas mudas de árvores no local para que a população de Uruguaiana pudesse ter um espaço arborizado com sombra e refúgio nos dias de calor intenso.'
 ),
-
 
 (
   'CTG Sinuelo do Pago',
@@ -64,7 +74,7 @@ VALUES
   'Um dos principais espaços de preservação e difusão da cultura gaúcha na região da fronteira oeste.'
 ),
 
-/* Livro: Uruguaiana - Atalaia da pátria. (Urbano Lago Villela) */
+/* Referência bibliográfica: Livro "Uruguaiana - Atalaia da pátria" (Urbano Lago Villela) */
 (
   'Rua Dr. Maia',
   'Antiga Rua 28',
@@ -76,7 +86,7 @@ VALUES
   'Registro da malha urbana original de Uruguaiana e de sua ocupação histórica.'
 ),
 
-/* Livro: Sociedade Beneficiente União filhos do trabalho - História do primeiro clube social negro de Uruguaiana. (Augusto Juvenal Correa Fidelis) */
+/* Referência bibliográfica: Livro "Sociedade Beneficiente União filhos do trabalho - História do primeiro clube social negro de Uruguaiana" (Augusto Juvenal Correa Fidelis) */
 (
   'Sociedade Beneficente União Filhos do Trabalho (SBU)',
   'Primeiro clube social negro de Uruguaiana.',

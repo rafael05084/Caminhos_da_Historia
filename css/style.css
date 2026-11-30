@@ -5,12 +5,16 @@
    ============================================= */
 
 /* ---------- Reset & Base ---------- */
+/* Normaliza margens, preenchimentos e modelo de caixa (border-box) entre todos os navegadores
+   (Chrome, Firefox, Edge, Safari) para evitar diferenças de largura com padding/border */
 *, *::before, *::after {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
 }
 
+/* Tokens de Design (CSS Custom Properties): centralizam a paleta cromática do projeto.
+   Facilita manutenção global e garante consistência visual em todas as páginas */
 :root {
     --vermelho:     #C0392B;
     --vermelho-hover: #a93226;
@@ -35,6 +39,7 @@ body {
 }
 
 /* ---------- Navbar ---------- */
+/* Cabeçalho fixo no topo (position: sticky; top: 0) para manter os botões de acesso sempre visíveis */
 .navbar {
     display: flex;
     align-items: center;
@@ -121,6 +126,7 @@ body {
 }
 
 /* ---------- Hero ---------- */
+/* Seção de destaque da landing page com imagem histórica de fundo e camada de contraste */
 .hero {
     position: relative;
     min-height: calc(100vh - 70px);
@@ -134,6 +140,7 @@ body {
     overflow: hidden;
 }
 
+/* Gradiente escuro sobreposto à imagem de fundo para garantir alto contraste e legibilidade (WCAG) do texto branco */
 .hero-overlay {
     position: absolute;
     inset: 0;
@@ -166,6 +173,7 @@ body {
     gap: 24px;
 }
 
+/* Proporção fixa aspect-ratio: 4/3 evita saltos visuais (Cumulative Layout Shift) durante o carregamento da imagem */
 .map-container {
     border-radius: 10px;
     overflow: hidden;
@@ -271,7 +279,7 @@ body {
     flex-shrink: 0;
 }
 
-/* ---------- Responsivo ---------- */
+/* ---------- Responsivo (Landing Page) ---------- */
 @media (max-width: 900px) {
     .navbar {
         padding: 14px 24px;
@@ -327,9 +335,10 @@ body {
 }
 
 /* =============================================
-   Cadastro (cadastro.php)
+   Telas de Formulário (login.php, cadastro.php e enviar-causo.php)
    ============================================= */
 
+/* Layout dividido em duas colunas (texto institucional à esquerda, card de formulário à direita) */
 body.auth-page {
     position: relative;
     min-height: 100vh;
@@ -345,6 +354,7 @@ body.auth-page {
     overflow: hidden;
 }
 
+/* Pseudo-elemento ::before cria o filtro escuro de contraste sem precisar adicionar divs extras no HTML */
 body.auth-page::before {
     content: "";
     position: absolute;
@@ -358,6 +368,7 @@ body.auth-page::before {
     z-index: 0;
 }
 
+/* Garante que todo o conteúdo interno fique acima da camada de overlay (z-index: 0) */
 body.auth-page > * {
     position: relative;
     z-index: 1;
@@ -393,6 +404,7 @@ body.auth-page > * {
     flex: 0 1 480px;
 }
 
+/* Tipografia fluida com função CSS clamp(min, ideal, max) para escalar suavemente conforme a largura da tela */
 .auth-hero-text h2 {
     font-family: 'Playfair Display', serif;
     font-size: clamp(1.7rem, 3vw, 2.6rem);
@@ -405,6 +417,7 @@ body.auth-page > * {
     padding-bottom: 18px;
 }
 
+/* Detalhe decorativo (linha vermelha abaixo do título) criado via pseudo-elemento ::after */
 .auth-hero-text h2::after {
     content: "";
     position: absolute;
@@ -460,6 +473,7 @@ body.auth-page > * {
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
 }
 
+/* Oculta tags <br> legadas dentro do formulário, pois o espaçamento agora é controlado pelo 'gap: 16px' do Flexbox */
 .auth-card form br {
     display: none;
 }
@@ -496,6 +510,7 @@ body.auth-page > * {
     resize: vertical;
 }
 
+/* Customiza a seta nativa do <select> usando SVG em Data URI para manter coerência visual em todos os sistemas operacionais */
 .auth-card form select {
     border-radius: 999px;
     appearance: none;
@@ -566,7 +581,7 @@ body.auth-page > * {
     transform: translateY(-1px);
 }
 
-/* ---------- Responsivo (cadastro) ---------- */
+/* ---------- Responsivo (cadastro / login / enviar causo) ---------- */
 @media (max-width: 900px) {
     body.auth-page {
         flex-direction: column;
