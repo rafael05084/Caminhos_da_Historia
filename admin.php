@@ -1,11 +1,7 @@
 <?php
-// Inicia a sessão para acessar os dados de autenticação ($_SESSION)
 session_start();
-// Importa a conexão com o banco de dados MySQL
 require "conecta.php";
 
-// Controle de Acesso Estrito (RBAC): exige que o usuário seja exclusivamente 'administrador'.
-// Regra de negócio do TCC: apenas o administrador pode cadastrar ou remover moderadores.
 if (!isset($_SESSION['usuario']) || $_SESSION['nivel'] !== 'administrador') {
     header("Location:login.php");
     exit;
@@ -13,7 +9,7 @@ if (!isset($_SESSION['usuario']) || $_SESSION['nivel'] !== 'administrador') {
 
 $mensagem = "";
 
-// Flags booleanas de feedback visual recuperadas via URL (padrão Post/Redirect/Get - PRG)
+// avisos que aparecem depois de uma ação (vêm pela URL)
 $cadastrado = false;
 $removido = "";
 if (isset($_GET['cadastrado'])) {
@@ -25,22 +21,18 @@ if (isset($_GET['removido'])) {
 
 // ---------- Cadastrar moderador ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Escapa caracteres especiais para evitar SQL Injection nos campos textuais
     $nome = mysqli_real_escape_string($conexao, $_POST['nome']);
     $usuario = mysqli_real_escape_string($conexao, $_POST['usuario']);
-    // Criptografa a senha com algoritmo Bcrypt antes de salvar no banco
     $senha = password_hash($_POST['senha'], PASSWORD_DEFAULT);
 
-    // Insere o novo registro definindo explicitamente nivel = 'moderador'
     $sql = "INSERT INTO usuarios (nome, usuario, senha, nivel) VALUES ('$nome', '$usuario', '$senha', 'moderador')";
     $resultado = mysqli_query($conexao, $sql);
 
     if ($resultado && mysqli_affected_rows($conexao) > 0) {
-        // Redireciona via GET (PRG) para evitar reenvio duplicado ao atualizar a página (F5)
+        // redireciona para não reenviar o formulário ao atualizar a página
         header("Location:admin.php?cadastrado=1");
         exit;
     } elseif (mysqli_errno($conexao) == 1062) {
-        // Trata o código de erro 1062 (Duplicate entry) quando o e-mail já está cadastrado
         $mensagem = "Esse e-mail já está cadastrado.";
     } else {
         $mensagem = "Falha ao cadastrar moderador.";
@@ -49,10 +41,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // ---------- Remover moderador ou usuário ----------
 if (isset($_GET['remover'])) {
-    // Cast explícito para inteiro (int) para impedir injeção de SQL via URL
     $id = (int) $_GET['remover'];
 
-    // Trava de segurança: impede a exclusão de contas de nível 'administrador'
+    // só permite remover moderadores e usuários comuns (nunca o administrador)
     $sql = "SELECT nivel FROM usuarios WHERE id = $id AND (nivel = 'moderador' OR nivel = 'comum')";
     $res = mysqli_query($conexao, $sql);
 
@@ -71,7 +62,6 @@ if (isset($_GET['remover'])) {
     exit;
 }
 
-// Consultas separadas para listar moderadores e usuários comuns em tabelas distintas
 $sqlMod = "SELECT * FROM usuarios WHERE nivel = 'moderador'";
 $resMod = mysqli_query($conexao, $sqlMod);
 
@@ -86,11 +76,9 @@ $resUsu = mysqli_query($conexao, $sqlUsu);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Administração</title>
-    <!-- Fontes Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700&family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Folha de estilos administrativa com cache busting dinâmico -->
     <link rel="stylesheet" href="css/admin.css?v=<?php echo time(); ?>">
 
     <style>
@@ -110,7 +98,6 @@ $resUsu = mysqli_query($conexao, $sqlUsu);
             display: flex;
         }
 
-        /* Variáveis CSS (--cor e --txt) permitem reutilizar a mesma estrutura de modal com cores temáticas */
         .modal-adm-box {
             background-color: #132447;
             border-top: 5px solid var(--cor);
@@ -193,7 +180,6 @@ $resUsu = mysqli_query($conexao, $sqlUsu);
 </head>
 <body class="admin-page" style="background-image: linear-gradient(135deg, rgba(13,30,61,0.88) 0%, rgba(13,30,61,0.72) 50%, rgba(13,30,61,0.85) 100%), url('css/fundo.png'); background-size: cover; background-position: center; background-attachment: fixed;">
 
-    <!-- Cabeçalho da área administrativa -->
     <header class="admin-header">
         <div>
             <h1>Área do Administrador</h1>
@@ -204,7 +190,6 @@ $resUsu = mysqli_query($conexao, $sqlUsu);
 
     <main class="admin-main">
 
-        <!-- Card 1: Formulário exclusivo para criação de contas de moderador -->
         <section class="admin-card">
             <h2>Cadastrar novo moderador</h2>
 
@@ -220,7 +205,6 @@ $resUsu = mysqli_query($conexao, $sqlUsu);
             </form>
         </section>
 
-        <!-- Card 2: Tabela de moderadores ativos -->
         <section class="admin-card">
             <h2>Moderadores</h2>
             <table class="admin-table">
@@ -231,15 +215,14 @@ $resUsu = mysqli_query($conexao, $sqlUsu);
                 </tr>
                 <?php while ($mod = mysqli_fetch_assoc($resMod)): ?>
                 <tr>
-                    <td><?php echo htmlspecialchars($mod['nome']); ?></td>
-                    <td><?php echo htmlspecialchars($mod['usuario']); ?></td>
-                    <td><a href="admin.php?remover=<?php echo $mod['id']; ?>" class="link-remover" data-tipo="o moderador" data-nome="<?php echo htmlspecialchars($mod['nome']); ?>">Remover</a></td>
+                    <td data-label="Nome"><?php echo htmlspecialchars($mod['nome']); ?></td>
+                    <td data-label="E-mail"><?php echo htmlspecialchars($mod['usuario']); ?></td>
+                    <td data-label="Ação"><a href="admin.php?remover=<?php echo $mod['id']; ?>" class="link-remover" data-tipo="o moderador" data-nome="<?php echo htmlspecialchars($mod['nome']); ?>">Remover</a></td>
                 </tr>
                 <?php endwhile; ?>
             </table>
         </section>
 
-        <!-- Card 3: Tabela de usuários comuns cadastrados -->
         <section class="admin-card">
             <h2>Usuários</h2>
             <table class="admin-table">
@@ -250,9 +233,9 @@ $resUsu = mysqli_query($conexao, $sqlUsu);
                 </tr>
                 <?php while ($usu = mysqli_fetch_assoc($resUsu)): ?>
                 <tr>
-                    <td><?php echo htmlspecialchars($usu['nome']); ?></td>
-                    <td><?php echo htmlspecialchars($usu['usuario']); ?></td>
-                    <td><a href="admin.php?remover=<?php echo $usu['id']; ?>" class="link-remover" data-tipo="o usuário" data-nome="<?php echo htmlspecialchars($usu['nome']); ?>">Remover</a></td>
+                    <td data-label="Nome"><?php echo htmlspecialchars($usu['nome']); ?></td>
+                    <td data-label="E-mail"><?php echo htmlspecialchars($usu['usuario']); ?></td>
+                    <td data-label="Ação"><a href="admin.php?remover=<?php echo $usu['id']; ?>" class="link-remover" data-tipo="o usuário" data-nome="<?php echo htmlspecialchars($usu['nome']); ?>">Remover</a></td>
                 </tr>
                 <?php endwhile; ?>
             </table>
@@ -260,7 +243,7 @@ $resUsu = mysqli_query($conexao, $sqlUsu);
 
     </main>
 
-    <!-- Modal de confirmação de segurança antes de remover uma conta -->
+    <!-- Aviso de segurança antes de remover -->
     <div class="modal-adm-overlay" id="modalConfirma">
         <div class="modal-adm-box aviso">
             <div class="modal-adm-icone">!</div>
@@ -274,7 +257,7 @@ $resUsu = mysqli_query($conexao, $sqlUsu);
     </div>
 
     <?php if ($cadastrado): ?>
-    <!-- Modal de sucesso após cadastrar moderador -->
+    <!-- Moderador cadastrado (verde) -->
     <div class="modal-adm-overlay aberto" id="modalResultado">
         <div class="modal-adm-box verde">
             <div class="modal-adm-icone">&#10003;</div>
@@ -288,7 +271,7 @@ $resUsu = mysqli_query($conexao, $sqlUsu);
     <?php endif; ?>
 
     <?php if ($removido == 'moderador' || $removido == 'usuario'): ?>
-    <!-- Modal de confirmação após remoção de conta -->
+    <!-- Remoção concluída (vermelho) -->
     <div class="modal-adm-overlay aberto" id="modalResultado">
         <div class="modal-adm-box vermelho">
             <div class="modal-adm-icone">&#10005;</div>
@@ -311,7 +294,7 @@ $resUsu = mysqli_query($conexao, $sqlUsu);
         var textoConfirma = document.getElementById('textoConfirma');
         var btnConfirmar = document.getElementById('btnConfirmar');
 
-        // Intercepta o clique em "Remover" e preenche o modal com os atributos data-* do link
+        // abre o aviso de segurança ao clicar em "Remover"
         document.querySelectorAll('.link-remover').forEach(function (link) {
             link.addEventListener('click', function (e) {
                 e.preventDefault();
@@ -335,7 +318,7 @@ $resUsu = mysqli_query($conexao, $sqlUsu);
             if (e.key === 'Escape') fecharConfirma();
         });
 
-        // Fecha o modal de resultado e remove os parâmetros GET da URL sem recarregar a página
+        // fecha o modal de resultado (cadastro / remoção) e limpa a URL
         var btnOk = document.getElementById('btnOkResultado');
         if (btnOk) {
             btnOk.addEventListener('click', function () {

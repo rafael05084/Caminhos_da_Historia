@@ -4,8 +4,6 @@
    Reaproveita a paleta e fontes do style.css
    ============================================= */
 
-/* Estilo base da página administrativa: remove margens padrão, aplica tipografia sans-serif
-   e usa var(--azul-escuro, #0d1e3d) com valor fallback caso o style.css não esteja carregado */
 body.admin-page {
     margin: 0;
     font-family: 'Inter', sans-serif;
@@ -15,7 +13,6 @@ body.admin-page {
 }
 
 /* ---------- Cabeçalho ---------- */
-/* Layout Flexbox com justify-content: space-between para alinhar o título à esquerda e os botões à direita */
 .admin-header {
     display: flex;
     align-items: center;
@@ -25,7 +22,6 @@ body.admin-page {
     border-bottom: 1px solid rgba(255,255,255,0.08);
 }
 
-/* Tipografia serifada no título principal para manter identidade editorial/histórica */
 .admin-header h1 {
     font-family: 'Merriweather', 'Playfair Display', serif;
     font-size: 1.2rem;
@@ -33,7 +29,6 @@ body.admin-page {
     margin: 0;
 }
 
-/* Subtítulo em caixa alta com espaçamento entre letras (letter-spacing) para hierarquia visual */
 .admin-sub {
     display: block;
     font-size: 0.68rem;
@@ -47,7 +42,6 @@ body.admin-page {
     gap: 20px;
 }
 
-/* Botões de navegação em formato pílula (border-radius: 999px) com transição suave no hover */
 .admin-nav a {
     color: var(--branco, #fff);
     text-decoration: none;
@@ -81,7 +75,6 @@ body.admin-page {
 }
 
 /* ---------- Corpo ---------- */
-/* Container centralizado (max-width: 960px) que evita linhas de leitura excessivamente longas em monitores widescreen */
 .admin-main {
     max-width: 960px;
     margin: 0 auto;
@@ -91,7 +84,6 @@ body.admin-page {
     gap: 28px;
 }
 
-/* Cartões modulares (cards) que agrupam visualmente cada seção funcional (formulário, listas, tabelas) */
 .admin-card {
     background-color: var(--azul-medio, #132447);
     border: 1px solid rgba(255,255,255,0.08);
@@ -113,7 +105,6 @@ body.admin-page {
     font-size: 0.9rem;
 }
 
-/* Caixa de alerta translúcida para mensagens de erro ou validação */
 .admin-msg {
     background-color: rgba(192,57,43,0.25);
     border: 1px solid var(--vermelho, #C0392B);
@@ -124,7 +115,6 @@ body.admin-page {
 }
 
 /* ---------- Formulários ---------- */
-/* Empilhamento vertical dos inputs com espaçamento uniforme via gap */
 .admin-card form,
 .admin-form {
     display: flex;
@@ -133,7 +123,6 @@ body.admin-page {
     max-width: 520px;
 }
 
-/* Estilização unificada para inputs, selects e textareas em tema escuro (Dark Mode) */
 .admin-card input[type="text"],
 .admin-card input[type="email"],
 .admin-card input[type="password"],
@@ -159,7 +148,6 @@ body.admin-page {
     color: rgba(255,255,255,0.5);
 }
 
-/* Botão principal de submissão na cor de destaque institucional (#C0392B) */
 .admin-card button[type="submit"],
 .admin-btn {
     align-self: flex-start;
@@ -211,7 +199,6 @@ body.admin-page {
 }
 
 /* ---------- Causos (aprovação) ---------- */
-/* Cartões individuais para cada causo na fila de moderação */
 .causo-item {
     border: 1px solid rgba(255,255,255,0.1);
     border-radius: 10px;
@@ -259,7 +246,6 @@ body.admin-page {
     font-weight: 700;
 }
 
-/* Verde semântico para ação de aprovação */
 .btn-aprovar {
     background-color: #2e7d4f;
     color: #fff;
@@ -271,7 +257,6 @@ body.admin-page {
     border: 1px solid rgba(242,182,171,0.5);
 }
 
-/* Cores semânticas de status */
 .status-aprovado { color: #6fcf97; }
 .status-rejeitado { color: #eb8c86; }
 .status-pendente { color: #f2c94c; }
@@ -295,7 +280,6 @@ body.admin-page {
     margin-bottom: 10px;
 }
 
-/* object-fit: cover recorta a miniatura proporcionalmente sem distorcer fotos antigas de proporções variadas */
 .timeline-admin-item img {
     width: 56px;
     height: 56px;
@@ -317,9 +301,170 @@ body.admin-page {
     color: rgba(255,255,255,0.6);
 }
 
-/* ---------- Responsividade (Mobile / Tablets) ---------- */
-/* Media Query para telas menores que 700px: empilha o cabeçalho verticalmente e ajusta espaçamentos */
 @media (max-width: 700px) {
     .admin-header { padding: 14px 18px; flex-direction: column; gap: 12px; align-items: flex-start; }
     .admin-main { padding: 24px 16px 48px; }
+}
+
+/* =============================================
+   Responsividade (tablet e celular)
+   ============================================= */
+
+/* padding e borda passam a contar dentro da largura (campos e modais não estouram mais) */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+img {
+    max-width: 100%;
+}
+
+/* itens que quebram de linha quando falta espaço */
+.admin-nav {
+    flex-wrap: wrap;
+}
+
+.causo-item-topo {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
+.causo-acoes,
+.form-acoes {
+    flex-wrap: wrap;
+}
+
+.timeline-admin-item {
+    flex-wrap: wrap;
+}
+
+.admin-table td,
+.causo-item p {
+    overflow-wrap: anywhere;
+}
+
+/* ---------- tablet e celular ---------- */
+@media (max-width: 900px) {
+    /* background fixo trava/estica no celular */
+    body.admin-page {
+        background-attachment: scroll !important;
+    }
+}
+
+/* ---------- celular ---------- */
+@media (max-width: 720px) {
+    .admin-header {
+        padding: 14px 16px;
+        gap: 12px;
+    }
+
+    .admin-nav {
+        gap: 8px;
+    }
+
+    .admin-nav a,
+    .admin-nav-sair {
+        padding: 10px 16px;
+    }
+
+    .admin-main {
+        padding: 20px 14px 40px;
+        gap: 18px;
+    }
+
+    .admin-card {
+        padding: 20px 16px;
+    }
+
+    /* 16px evita o zoom automático ao tocar no campo (iPhone) */
+    .admin-card input[type="text"],
+    .admin-card input[type="email"],
+    .admin-card input[type="password"],
+    .admin-card input[type="file"],
+    .admin-card textarea,
+    .admin-card select {
+        font-size: 16px;
+    }
+
+    .btn-aprovar,
+    .btn-rejeitar,
+    .btn-vermelho {
+        padding: 9px 16px;
+    }
+
+    .aba {
+        padding: 9px 14px;
+    }
+
+    /* tabelas viram cartões (um por linha), com o nome de cada coluna ao lado do valor */
+    .admin-table,
+    .admin-table tbody,
+    .admin-table tr,
+    .admin-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .admin-table tr:has(> th) {
+        display: none;
+    }
+
+    .admin-table tr {
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 10px;
+        padding: 6px 12px;
+        margin-bottom: 12px;
+    }
+
+    .admin-table td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        text-align: right;
+        padding: 8px 0;
+        border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
+    }
+
+    .admin-table td:last-child {
+        border-bottom: none;
+    }
+
+    .admin-table td::before {
+        content: attr(data-label);
+        flex: 0 0 34%;
+        text-align: left;
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: rgba(255, 255, 255, 0.55);
+    }
+}
+
+/* ---------- modais (confirmação, cadastro, remoção, rejeição) ---------- */
+@media (max-width: 560px) {
+    body .modal-adm-overlay {
+        padding: 12px;
+    }
+
+    .modal-adm-overlay .modal-adm-box {
+        padding: 24px 18px;
+        max-height: 92vh;
+        max-height: 92dvh;
+        overflow-y: auto;
+    }
+
+    .modal-adm-overlay .modal-adm-acoes {
+        flex-wrap: wrap;
+    }
+
+    .modal-adm-overlay .btn-modal {
+        padding: 11px 22px;
+    }
 }

@@ -1,59 +1,48 @@
 <?php
-// Inicia a sessão
 session_start();
-// Conecta ao banco de dados MySQL
 require "conecta.php";
 
 $mensagem = "";
 
-// Flag controlada via parâmetro GET (?cadastrado=1) para exibir o modal de sucesso após o redirecionamento
+// aviso que aparece depois de cadastrar (vem pela URL)
 $cadastrado = false;
 if (isset($_GET['cadastrado'])) {
     $cadastrado = true;
 }
 
-// Processa o cadastro apenas quando o formulário é enviado via POST
 if($_SERVER['REQUEST_METHOD'] === 'POST'){
-    // Sanitiza as entradas de texto escapando aspas e caracteres especiais para evitar quebra da query SQL
     $nome = mysqli_real_escape_string($conexao, $_POST['nome']);
     $usuario = mysqli_real_escape_string($conexao, $_POST['usuario']);
-    
-    // Gera um hash criptográfico seguro da senha usando o algoritmo padrão atual do PHP (Bcrypt)
     $senha = password_hash($_POST['senha'], PASSWORD_DEFAULT);
-    
-    // Insere o novo usuário. Note que a coluna 'nivel' não é passada, assumindo o valor DEFAULT ('comum') definido no MySQL.
-    // Isso impede que um usuário mal-intencionado manipule o formulário para se cadastrar como 'moderador' ou 'administrador'.
     $sql = "INSERT INTO usuarios (nome, usuario, senha) VALUES ('$nome', '$usuario', '$senha')";
     $resultado = mysqli_query($conexao,$sql);
 
-    // Verifica se a query executou sem erros e se exatamente 1 linha foi inserida no banco
     if($resultado && mysqli_affected_rows($conexao)>0){
-        // Padrão PRG (Post/Redirect/Get): redireciona via GET para evitar reenvio duplicado do formulário caso o usuário aperte F5
+        // redireciona para não cadastrar de novo ao atualizar a página
         header("Location:cadastro.php?cadastrado=1");
         exit;
     } elseif (mysqli_errno($conexao) == 1062) {
-        // Trata especificamente o código de erro 1062 do MySQL (Duplicate entry), que ocorre quando uma coluna UNIQUE (e-mail) já existe
         $mensagem = "Esse e-mail já está cadastrado.";
     } else {
-        // Exibe mensagem de falha caso ocorra outro erro inesperado de banco
         $mensagem = "Falha ao se cadastrar: " . mysqli_error($conexao);
     }
 }
+
 ?>
 
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cadastro</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-    <!-- Cache busting dinâmico com timestamp PHP para desenvolvimento ágil sem cache antigo -->
     <link rel="stylesheet" href="css/style.css?v=<?php echo time(); ?>">
 
     <style>
-        /* Estilos locais específicos para o modal de confirmação de cadastro */
+        /* modal de cadastro realizado (centralizado na tela) */
         body.auth-page .modal-cadastro-overlay {
             position: fixed;
             inset: 0;
@@ -117,6 +106,12 @@ if($_SERVER['REQUEST_METHOD'] === 'POST'){
         .modal-cadastro-box a:hover {
             background-color: #278a4e;
         }
+
+        @media (max-width: 480px) {
+            .modal-cadastro-box {
+                padding: 24px 18px;
+            }
+        }
     </style>
 </head>
 <body class="auth-page">
@@ -133,7 +128,6 @@ if($_SERVER['REQUEST_METHOD'] === 'POST'){
         <form method="POST">
             <h1>Cadastre-se</h1>
 
-            <!-- Exibe mensagens de validação/erro (ex: e-mail duplicado) -->
             <?php if ($mensagem != ""): ?>
                 <p class="admin-msg"><?php echo htmlspecialchars($mensagem); ?></p>
             <?php endif; ?>
@@ -154,7 +148,6 @@ if($_SERVER['REQUEST_METHOD'] === 'POST'){
         </form>
     </div>
 
-    <!-- Modal renderizado condicionalmente pelo PHP apenas quando o redirecionamento ?cadastrado=1 ocorre -->
     <?php if ($cadastrado): ?>
     <div class="modal-cadastro-overlay">
         <div class="modal-cadastro-box">

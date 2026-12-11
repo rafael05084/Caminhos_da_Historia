@@ -5,16 +5,12 @@
    ============================================= */
 
 /* ---------- Reset & Base ---------- */
-/* Normaliza margens, preenchimentos e modelo de caixa (border-box) entre todos os navegadores
-   (Chrome, Firefox, Edge, Safari) para evitar diferenças de largura com padding/border */
 *, *::before, *::after {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
 }
 
-/* Tokens de Design (CSS Custom Properties): centralizam a paleta cromática do projeto.
-   Facilita manutenção global e garante consistência visual em todas as páginas */
 :root {
     --vermelho:     #C0392B;
     --vermelho-hover: #a93226;
@@ -36,10 +32,10 @@ body {
     background-color: var(--azul-escuro);
     color: var(--branco);
     min-height: 100vh;
+    min-height: 100dvh;
 }
 
 /* ---------- Navbar ---------- */
-/* Cabeçalho fixo no topo (position: sticky; top: 0) para manter os botões de acesso sempre visíveis */
 .navbar {
     display: flex;
     align-items: center;
@@ -126,13 +122,13 @@ body {
 }
 
 /* ---------- Hero ---------- */
-/* Seção de destaque da landing page com imagem histórica de fundo e camada de contraste */
 .hero {
     position: relative;
     min-height: calc(100vh - 70px);
+    min-height: calc(100dvh - 70px);
     background-color: var(--azul-medio);
     background-image:
-    url('fundo.png');
+        url('fundo.png');
     background-size: cover;
     background-position: center;
     display: flex;
@@ -140,7 +136,6 @@ body {
     overflow: hidden;
 }
 
-/* Gradiente escuro sobreposto à imagem de fundo para garantir alto contraste e legibilidade (WCAG) do texto branco */
 .hero-overlay {
     position: absolute;
     inset: 0;
@@ -173,7 +168,6 @@ body {
     gap: 24px;
 }
 
-/* Proporção fixa aspect-ratio: 4/3 evita saltos visuais (Cumulative Layout Shift) durante o carregamento da imagem */
 .map-container {
     border-radius: 10px;
     overflow: hidden;
@@ -279,7 +273,7 @@ body {
     flex-shrink: 0;
 }
 
-/* ---------- Responsivo (Landing Page) ---------- */
+/* ---------- Responsivo ---------- */
 @media (max-width: 900px) {
     .navbar {
         padding: 14px 24px;
@@ -335,10 +329,9 @@ body {
 }
 
 /* =============================================
-   Telas de Formulário (login.php, cadastro.php e enviar-causo.php)
+   Cadastro (cadastro.php)
    ============================================= */
 
-/* Layout dividido em duas colunas (texto institucional à esquerda, card de formulário à direita) */
 body.auth-page {
     position: relative;
     min-height: 100vh;
@@ -351,10 +344,9 @@ body.auth-page {
     justify-content: center;
     gap: 100px;
     padding: 60px 8%;
-    overflow: hidden;
+    overflow-x: hidden;
 }
 
-/* Pseudo-elemento ::before cria o filtro escuro de contraste sem precisar adicionar divs extras no HTML */
 body.auth-page::before {
     content: "";
     position: absolute;
@@ -368,7 +360,6 @@ body.auth-page::before {
     z-index: 0;
 }
 
-/* Garante que todo o conteúdo interno fique acima da camada de overlay (z-index: 0) */
 body.auth-page > * {
     position: relative;
     z-index: 1;
@@ -404,7 +395,6 @@ body.auth-page > * {
     flex: 0 1 480px;
 }
 
-/* Tipografia fluida com função CSS clamp(min, ideal, max) para escalar suavemente conforme a largura da tela */
 .auth-hero-text h2 {
     font-family: 'Playfair Display', serif;
     font-size: clamp(1.7rem, 3vw, 2.6rem);
@@ -417,7 +407,6 @@ body.auth-page > * {
     padding-bottom: 18px;
 }
 
-/* Detalhe decorativo (linha vermelha abaixo do título) criado via pseudo-elemento ::after */
 .auth-hero-text h2::after {
     content: "";
     position: absolute;
@@ -473,7 +462,6 @@ body.auth-page > * {
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
 }
 
-/* Oculta tags <br> legadas dentro do formulário, pois o espaçamento agora é controlado pelo 'gap: 16px' do Flexbox */
 .auth-card form br {
     display: none;
 }
@@ -510,7 +498,6 @@ body.auth-page > * {
     resize: vertical;
 }
 
-/* Customiza a seta nativa do <select> usando SVG em Data URI para manter coerência visual em todos os sistemas operacionais */
 .auth-card form select {
     border-radius: 999px;
     appearance: none;
@@ -581,7 +568,7 @@ body.auth-page > * {
     transform: translateY(-1px);
 }
 
-/* ---------- Responsivo (cadastro / login / enviar causo) ---------- */
+/* ---------- Responsivo (cadastro) ---------- */
 @media (max-width: 900px) {
     body.auth-page {
         flex-direction: column;
@@ -603,5 +590,159 @@ body.auth-page > * {
 
     .auth-card h1 {
         text-align: center;
+    }
+}
+
+
+/* =============================================
+   Responsividade (tablet e celular)
+   ============================================= */
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+img, svg, video {
+    max-width: 100%;
+}
+
+/* ---------- notebooks pequenos / tablets deitados ---------- */
+@media (min-width: 901px) and (max-width: 1100px) {
+    .hero-content {
+        gap: 48px;
+        padding: 48px 32px;
+    }
+
+    .map-block {
+        flex: 0 0 360px;
+    }
+
+    .hero-text h1 {
+        font-size: 2.1rem;
+    }
+
+    body.auth-page {
+        gap: 48px;
+        padding: 48px 5%;
+    }
+
+    .auth-card {
+        flex: 0 0 380px;
+    }
+}
+
+/* ---------- tablet e celular ---------- */
+@media (max-width: 900px) {
+    /* background fixo trava/estica no celular */
+    body.auth-page {
+        background-attachment: scroll;
+        align-items: center;
+        padding: 32px 20px;
+        gap: 32px;
+    }
+
+    .auth-hero-text {
+        flex: none;
+        width: 100%;
+        max-width: 520px;
+    }
+
+    /* o texto fica centralizado, então o traço vermelho também */
+    .auth-hero-text h2::after {
+        left: 50%;
+        transform: translateX(-50%);
+    }
+
+    .auth-hero-text p:not(.subtitle) {
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .auth-card {
+        max-width: 440px;
+    }
+
+    /* 16px evita o zoom automático ao tocar no campo (iPhone) */
+    .auth-card form input,
+    .auth-card form select,
+    .auth-card form textarea {
+        font-size: 16px;
+    }
+
+    .auth-back button {
+        padding: 10px 20px;
+    }
+
+    .auth-actions {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .auth-actions > button,
+    .auth-actions > a {
+        flex: 1 1 130px;
+    }
+
+    .auth-actions a button {
+        width: 100%;
+    }
+}
+
+/* ---------- celular ---------- */
+@media (max-width: 560px) {
+    .navbar {
+        padding: 10px 14px;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .navbar-actions {
+        gap: 8px;
+    }
+
+    .btn-red {
+        padding: 8px 12px;
+        font-size: 0.78rem;
+    }
+
+    .logo-icon svg {
+        width: 30px;
+        height: 30px;
+    }
+
+    .logo-title {
+        font-size: 0.78rem;
+    }
+
+    .logo-sub {
+        display: none;
+    }
+
+    .hero-content {
+        padding: 28px 16px;
+        gap: 28px;
+    }
+
+    .hero-text p {
+        text-align: left;
+    }
+
+    .features {
+        padding: 32px 16px;
+    }
+
+    .feature-item {
+        padding: 16px 12px;
+    }
+
+    body.auth-page {
+        padding: 24px 14px;
+        gap: 24px;
+    }
+
+    .auth-card form {
+        padding: 24px 18px;
+        gap: 14px;
     }
 }
